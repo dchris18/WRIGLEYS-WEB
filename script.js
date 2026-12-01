@@ -3317,19 +3317,18 @@ function hud() {
   $('score').textContent =
     score.toLocaleString();
 
-  const screenWind =
-    wind * Math.cos(yaw);
-
-  const arrow =
-    Math.abs(screenWind) < .05
-      ? '•'
-      : screenWind > 0
-        ? '→'
-        : '←';
-
-  $('wind').textContent =
-    arrow + ' ' +
-    Math.abs(wind).toFixed(1);
+  // Project the existing world-X wind onto the horizontal view plane.
+  const magnitude = Math.abs(wind);
+  const horizontal = wind * Math.cos(yaw);
+  const forward = -wind * Math.sin(yaw);
+  const direction = magnitude < .05 ? 'calm' :
+    Math.abs(horizontal) >= Math.abs(forward)
+      ? (horizontal > 0 ? 'right' : 'left')
+      : (forward > 0 ? 'up' : 'down');
+  $('wind').innerHTML = (direction === 'calm'
+    ? '<span class="wind-calm" aria-label="No wind"></span>'
+    : `<img class="wind-icon" src="./Icons/arrow_${direction}.png" alt="${direction}">`)
+    + `<span>${magnitude.toFixed(1)}</span>`;
 
   $('powerText').textContent =
     Math.round(power) + '%';
@@ -5656,4 +5655,18 @@ for (const x of [-96,0,96]) addMountainTunnel(x,-514,0,-1);
 addMountainTunnel(0,344,0,1);
 for (const side of [-1,1]) {
   for (const z of [-82,55]) addMountainTunnel(side*432,z,side,0);
+}
+// V37 HUD style overrides
+{
+  const hudStyle = document.createElement("style");
+  hudStyle.textContent = `/* V37 — custom Wrigley's HUD icons */
+#hud .stat b { color: #ee4145; }
+#wind { display: flex; align-items: center; gap: 7px; }
+#wind .wind-icon { width: 21px; height: 21px; object-fit: contain; display: block; }
+#wind .wind-calm { width: 10px; height: 10px; border-radius: 50%; background: #ee4145; margin: 0 5.5px; flex-shrink: 0; }
+#shots .piece { width: 31px; height: 23px; background: url('./Icons/Red%20Diagonal%20Rounded%20Tag.png') center / contain no-repeat; border: 0; border-radius: 0; transform: none; }
+#shots .piece.used { opacity: .2; transform: none; }
+@media(max-width:650px) { #shots .piece { width: 22px; height: 17px; } #wind .wind-icon { width: 16px; height: 16px; } #wind .wind-calm { width: 8px; height: 8px; margin: 0 4px; } }
+`;
+  document.head.appendChild(hudStyle);
 }
