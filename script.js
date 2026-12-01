@@ -5761,6 +5761,34 @@ for (const side of [-1,1]) {
   shapeMenu();
 }
 
+// V41 — matching Gum Drop result menus.
+{
+  const panel = document.querySelector('#resultScreen .panel');
+  const style = document.createElement('style');
+  style.textContent = `
+    #resultScreen .panel {
+      position: relative; isolation: isolate; background: transparent;
+      border: 0; box-shadow: none; width: min(490px, 90vw);
+      padding: 32px 30px 28px;
+      filter: drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 2px 0 #174b45) drop-shadow(3px 3px 0 #174b45);
+    }
+    #resultScreen .panel::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: #d8e2c8; clip-path: url(#gum-result-shape);
+    }
+    #resultScreen .eyebrow { color: #4a7567; }
+    #resultScreen h2 { color: #ee4145; font-weight: 900; margin: 15px 0 18px; font-size: clamp(36px, 7vw, 56px); }
+    #resultScreen p { color: #174b45; max-width: 85%; margin: 0 auto 16px; overflow-wrap: anywhere; }
+    #resultScreen #resultButton { background: #ee4145; color: #fffdf1; border-color: #174b45; box-shadow: 1px 1px 0 #174b45, 2px 2px 0 #174b45, 3px 3px 0 #174b45, 4px 4px 0 #174b45, 5px 5px 0 #174b45; }
+  `;
+  document.head.appendChild(style);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width','0'); svg.setAttribute('height','0');
+  svg.style.position = 'absolute';
+  svg.innerHTML = '<defs><clipPath id="gum-result-shape" clipPathUnits="objectBoundingBox"><path d="M .07 0 H .93 Q 1 0 1 .08 V .32 Q 1 .42 .96 .48 Q 1 .55 1 .64 V .92 Q 1 1 .93 1 H .07 Q 0 1 0 .92 V .64 Q 0 .55 .04 .48 Q 0 .42 0 .32 V .08 Q 0 0 .07 0 Z"/></clipPath></defs>';
+  document.body.appendChild(svg);
+}
+
 
 
 
