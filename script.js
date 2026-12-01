@@ -907,6 +907,37 @@ function botanicalShrub(g,r,style) {
     leaf(q.ico,Math.min(4,c+1),.48,.30,-.04,.46,.38,.40,angle-.28);
   }
 }
+function lawnBush(g,r) {
+  const q=botanicalGeo,p=botanicalMaterials;
+  const shade=1+Math.floor(r()*3);
+  const lobes=[[-.58,.43,.04,.78,.58,.67],[.53,.48,.02,.79,.66,.72],[0,.67,-.18,.91,.84,.82],[.05,.36,.55,.77,.47,.62]];
+  for(let i=0;i<lobes.length;i++) {
+    const [x,y,z,a,b,c]=lobes[i];
+    botanicalPart(g,i===2?q.round:q.ico,p[Math.max(0,Math.min(4,shade+(i===2?1:i===0?-1:0)))],x,y,z,a,b,c,r()*6.28);
+  }
+  if(r()<.38) {
+    const berryMaterials=botanicalBerryMaterials();
+    for(let i=0;i<5;i++) {
+      const a=r()*6.28, y=.65+r()*.48, radius=.78*Math.sqrt(Math.max(.15,1-((y-.67)/.84)**2));
+      const size=.075+r()*.035;
+      botanicalPart(g,q.ico,berryMaterials[i%2],Math.cos(a)*radius,y,Math.sin(a)*radius-.18,size,size,size,r()*6.28);
+    }
+  }
+}
+function botanicalBerryMaterials(){
+  return botanicalBerryMaterials.cache ||= ['#ee4145','#90192a'].map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
+}
+function roadClear(x,z,r) {
+  return !city.children.some(o=>{
+    if(!o.isMesh||o.material!==M.road)return false;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const b=o.geometry.boundingBox;
+    return x+r>o.position.x+b.min.x&&x-r<o.position.x+b.max.x&&z+r>o.position.z+b.min.z&&z-r<o.position.z+b.max.z;
+  });
+}
+function furnitureClear(x,z,r) {
+  return roadClear(x,z,r)&&!botanicalSites.some(b=>Math.hypot(x-b.x,z-b.z)<r+b.r+.25)&&!placedBuildings.some(b=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r);
+}
 function botanicalSurface(x,z) {
   // Correct planted height on the pre-existing city sidewalks and park lawns.
   let y=-.1;
@@ -958,6 +989,7 @@ function windowPlanter(parent,x,y,z,width=.95,depth=.40) {
   });
 }
 function tree(x,z,size=1,family='mixed') {
+  if(!furnitureClear(x,z,1.85*size))return;
   const r=botanicalRandom(x,z,1031),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);
   g.rotation.y=r()*Math.PI*2;city.add(g);
@@ -965,12 +997,14 @@ function tree(x,z,size=1,family='mixed') {
   botanicalSites.push({x,z,r:1.8*size});
 }
 function shrub(x,z,size=.95,family='mixed') {
+  if(!furnitureClear(x,z,1.9*size))return;
   const r=botanicalRandom(x,z,7103),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.set(size*1.35,size*.9,size*1.35);city.add(g);
-  botanicalShrub(g,r,pickShrubStyle(r,family));
+  lawnBush(g,r);
   botanicalSites.push({x,z,r:1.65*size});
 }
 function planter(x,z,kind='shrub') {
+  if(!furnitureClear(x,z,1.55))return;
   decorativePlanter(city,x,botanicalSurface(x,z),z,{
     kind,
     count: kind === 'evergreen' ? 2 : 4,
@@ -981,53 +1015,40 @@ function planter(x,z,kind='shrub') {
   });
 }
 
-function bench(x, z, rot = 0) {
-  const g = new THREE.Group();
-
-  g.position.set(x, .36, z);
-  g.rotation.y = rot;
-
-  city.add(g);
-
-  box(
-    g, 2.3, .16, .68,
-    M.wood, 0, .65
-  );
-
-  box(
-    g, 2.3, .7, .13,
-    M.wood, 0, 1.08, .31
-  );
-
-  for (const a of [-.8, .8]) {
-    box(
-      g, .12, .68, .12,
-      M.metal, a, .3
-    );
+function bench(x,z,rot=0) {
+  if(!furnitureClear(x,z,1.45))return;
+  const g=new THREE.Group();g.position.set(x,botanicalSurface(x,z),z);g.rotation.y=rot;city.add(g);
+  for(let i=0;i<3;i++)box(g,2.35,.12,.20,M.wood,0,.65,-.23+i*.23);
+  for(let i=0;i<3;i++)box(g,2.35,.17,.10,M.wood,0,.86+i*.20,.32);
+  for(const a of [-.86,.86]) {
+    box(g,.12,.65,.13,M.metal,a,.32,-.23);
+    box(g,.12,1.28,.13,M.metal,a,.64,.32);
+    box(g,.13,.10,.64,M.metal,a,.58,0);
+    box(g,.12,.30,.12,M.metal,a,.81,-.22);
+    box(g,.15,.10,.63,M.metal,a,.98,.02);
   }
+  botanicalSites.push({x,z,r:1.45});
 }
-
-function lamp(x, z) {
-  cyl(
-    city,
-    .09, .11, 5.5,
-    M.metal,
-    x, 3.1, z
-  );
-
-  box(
-    city,
-    1.35, .15, .35,
-    M.metal,
-    x + .55, 5.85, z
-  );
-
-  box(
-    city,
-    .95, .05, .27,
-    M.lit,
-    x + .67, 5.72, z
-  );
+function lamp(x,z) {
+  if(!furnitureClear(x,z,.65))return;
+  const g=new THREE.Group();g.position.set(x,botanicalSurface(x,z),z);city.add(g);
+  const metal=M.metal;
+  cyl(g,.32,.43,.25,metal,0,.125,0,8);
+  cyl(g,.22,.32,.28,metal,0,.39,0,8);
+  cyl(g,.13,.22,1.05,metal,0,1.05,0,8);
+  cyl(g,.21,.21,.15,metal,0,1.62,0,8);
+  cyl(g,.075,.095,2.35,metal,0,2.85,0,8);
+  cyl(g,.24,.12,.22,metal,0,4.13,0,6);
+  cyl(g,.43,.23,.76,M.lit,0,4.60,0,6);
+  for(let i=0;i<6;i++) {
+    const a=i*Math.PI/3;
+    const bar=box(g,.055,.80,.055,metal,Math.sin(a)*.33,4.60,Math.cos(a)*.33);
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(a)*.20,.76,Math.cos(a)*.20).normalize());
+  }
+  cyl(g,.46,.46,.10,metal,0,5.03,0,6);
+  cyl(g,.07,.49,.27,metal,0,5.20,0,6);
+  cyl(g,0,.075,.20,metal,0,5.43,0,6);
+  botanicalSites.push({x,z,r:.65});
 }
 
 // ============================================================
@@ -1451,7 +1472,7 @@ function building(
       canopy.rotation.x = .17;
       box(g, aw / stripes + .015, .22, .09, cloth, px, 2.67, face + 1.63, .015);
     }
-    decorativePlanter(g, -w * .30, 0, face + 1.28, {
+    decorativePlanter(g, -w * .30, 0, face + .48, {
       width: .72,
       depth: .72,
       height: .46,
@@ -1461,7 +1482,7 @@ function building(
       register: false,
       salt: 10021
     });
-    decorativePlanter(g, w * .30, 0, face + 1.28, {
+    decorativePlanter(g, w * .30, 0, face + .48, {
       width: .72,
       depth: .72,
       height: .46,
@@ -1648,7 +1669,7 @@ function createNeighborBuildings(level) {
 
     const slot = Math.round((x + 125) / 13);
     if (slot % 4 === 2) {
-      planter(x, -3, rand() < .25 ? 'evergreen' : 'shrub');
+      rand(); // facade pots replace free-standing sidewalk pots
     } else {
       tree(
         x,
@@ -1659,9 +1680,10 @@ function createNeighborBuildings(level) {
     }
   }
 
-  for (const x of [-70, -38, 38, 70]) {
-    lamp(x, -5);
-    bench(x + 3, -3);
+  for (let x=-130;x<=130;x+=12) {
+    if(Math.abs(x)<16)continue;
+    lamp(x, -8.6);
+    if(Math.round((x+130)/12)%2===0)bench(x + 3, -8.6);
   }
 }
 
@@ -2047,11 +2069,7 @@ function createCity(level) {
       }
 
       if (rand() < .75) {
-        planter(
-          x + rand() * 12 - 6,
-          z + 12,
-          rand() < .2 ? 'evergreen' : 'shrub'
-        );
+        rand(); rand(); // pots now attached to building fronts
       }
     }
   }
@@ -2067,7 +2085,7 @@ function createCity(level) {
 
     const slot = Math.round((x + 138) / 10);
     if (slot % 5 === 3) {
-      planter(x, -11, rand() < .25 ? 'evergreen' : 'shrub');
+      rand(); // leave pedestrian route open
     } else {
       tree(
         x,
@@ -2078,12 +2096,13 @@ function createCity(level) {
     }
   }
 
-  for (const x of [-35, -20, 20, 35]) {
-    bench(x, -19);
-
-    if (rand() < .6) {
-      lamp(x + 4, -24);
-    }
+  for(let x=-138;x<=138;x+=12) {
+    if(Math.abs(x)<15)continue;
+    lamp(x,-23);
+    if(Math.round((x+138)/12)%2===0)bench(x+4,-22.5);
+  }
+  for(const z of [-58,-106,-154,-194])for(const x of [-120,-72,-24,24,72,120]) {
+    lamp(x-10,z+11.5); bench(x+7,z+11.5);
   }
 
   // Original moving traffic.
@@ -5492,7 +5511,7 @@ function v32Landscape(level) {
   const batches=new Map(),temp=new THREE.Group();
   let nearCount=0,farCount=0;
   function plant(x,z,size,isTree,near) {
-    const radius=(isTree?1.45:1.65)*size+.25;
+    const radius=(isTree?1.85:1.95)*size+.25;
     const y=plantingHeight(x,z,radius);if(y===null)return false;
     const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(size);
     g.rotation.y=random()*Math.PI*2;temp.add(g);
@@ -5501,7 +5520,7 @@ function v32Landscape(level) {
       botanicalTree(g,random,pickTreeStyle(random,inPark?'park':'evergreen'));
     } else {
       g.scale.set(size*1.35,size*.9,size*1.35);
-      botanicalShrub(g,random,pickShrubStyle(random,'lush'));
+      lawnBush(g,random);
     }
     g.updateMatrixWorld(true);
     g.traverse(o=>{
@@ -5529,14 +5548,14 @@ function v32Landscape(level) {
   // Give the narrow main-road verge priority before filling other lawns.
   for (let x=-135;x<=135;x+=5.5) {
     const xx=x+(random()-.5)*1.8;
-    const z=-25.5+(random()-.5)*.45;
+    const z=-25.5+(random()-.5)*.15;
     const isTree=random()<.27;
-    if (!plant(xx,z,isTree?.60+random()*.12:.62+random()*.10,isTree,true))
-      plant(xx,z,.60+random()*.18,false,true);
+    if (!plant(xx,z,isTree?.55+random()*.08:.55+random()*.07,isTree,true))
+      plant(xx,z,.55+random()*.06,false,true);
   }
   for(const [x,z] of nearCandidates) {
-    if(nearCount>=275)break;
-    const isTree=random()<.43;
+    if(nearCount>=340)break;
+    const isTree=random()<.30;
     if(!plant(x,z,isTree?.67+random()*.43:.78+random()*.42,isTree,true)&&isTree)
       plant(x,z,.72+random()*.30,false,true);
   }
@@ -5670,3 +5689,7 @@ for (const side of [-1,1]) {
 `;
   document.head.appendChild(hudStyle);
 }
+
+
+
+
