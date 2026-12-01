@@ -1834,7 +1834,7 @@ function car(x,z,m,dir=1) {
   const u=(laneIndex+.5)*trafficLength/count;
   g.position.set(dir*(u-trafficLength/2),.10,z);
   g.rotation.y=dir<0?Math.PI:0;
-  const cruise=2.0+rand()*1.5;
+  const cruise=2.6+rand()*1.95;
   cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise});
 }
 
@@ -1912,45 +1912,26 @@ function createCity(level) {
     0, .15, -17
   );
 
-  // Road markings.
-
-  for (let x = -140; x <= 140; x += 9) {
-    box(
-      city,
-      3, .02, .16,
-      M.line,
-      x, .1, -34
-    );
-
-    box(
-      city,
-      3, .02, .16,
-      M.line,
-      x, .1, -82
-    );
-
-    box(
-      city,
-      3, .02, .16,
-      M.line,
-      x, .1, 55
-    );
+  // Road markings: keep intersection boxes clear.
+  const junctionXs = [-96, -48, 0, 48, 96];
+  const junctionZs = [-34, -82, -130];
+  for (const z of [...junctionZs, 55]) {
+    for (let x = -140; x <= 140; x += 9) {
+      if (z !== 55 && junctionXs.some(j => Math.abs(x-j) < 10.5)) continue;
+      box(city, 3.6, .02, .28, M.line, x, .12, z, .005);
+    }
   }
-
-  // Crosswalks.
-
-  for (const x of [-96, -48, 0, 48, 96]) {
-    for (const z of [-34, -82, -130]) {
-      for (let i = -3; i <= 3; i++) {
-        box(
-          city,
-          .8, .025, 3,
-          M.line,
-          x + i * 1.4,
-          .11,
-          z - 4
-        );
-      }
+  for (const x of junctionXs) {
+    for (let z = -216; z <= 17; z += 9) {
+      if (junctionZs.some(j => Math.abs(z-j) < 11)) continue;
+      box(city, .28, .02, 3.6, M.line, x, .12, z, .005);
+    }
+  }
+  // Zebra crossings sit outside the junction, across each approach.
+  for (const x of junctionXs) for (const z of junctionZs) {
+    for (const side of [-1, 1]) for (let i = -4; i <= 4; i++) {
+      box(city, .82, .025, 2.4, M.line, x+i*1.35, .13, z+side*8.6, .005);
+      box(city, 2.4, .025, .82, M.line, x+side*8.1, .13, z+i*1.45, .005);
     }
   }
 
@@ -2432,7 +2413,7 @@ function updateCars(dt) {
       const distance=lane.length===1?trafficLength:(next.u-c.u+trafficLength)%trafficLength;
       const gap=distance-(c.length+next.length)/2-trafficGap;
       const desired=Math.min(c.cruise,Math.max(0,gap*.8));
-      const speed=desired<c.speed?desired:Math.min(desired,c.speed+dt*.7);
+      const speed=desired<c.speed?desired:Math.min(desired,c.speed+dt*.9);
       return Math.min(speed*dt,Math.max(0,gap));
     });
     lane.forEach((c,i)=>{
@@ -2456,8 +2437,8 @@ let wind = 0;
 let height = 12;
 let state = 'idle';
 let intro = 0;
-// Set to true to restore the opening animation on every level.
-const PLAY_INTRO_ANIMATION = false;
+// Only the first Start button press triggers the balcony walk.
+let firstWalkPending = true;
 let yaw = 0;
 let pitch = -.16;
 let locked = false;
@@ -2644,55 +2625,24 @@ function makeBalcony() {
     0, ground - .08, -4.12
   );
 
-  // Front railing.
-
-  for (const y of [.42, 1.08]) {
-    box(
-      balcony,
-      8.5, .12, .13,
-      M.metal,
-      0, ground + y, -4.02
-    );
+  // Slim painted steel balustrade with a warm cream cap.
+  const rail = M.dark;
+  const railY = ground + 1.08;
+  box(balcony, 8.6, .12, .18, M.cream, 0, railY, -4.02, .035);
+  box(balcony, 8.5, .09, .09, rail, 0, ground+.20, -4.02, .015);
+  for (let i=0; i<=16; i++) {
+    const x=-4.25+i*8.5/16;
+    const post=i%4===0;
+    box(balcony, post?.13:.065, 1.04, post?.13:.065, rail, x, ground+.52, -4.02, .012);
   }
-
-  for (
-    let x = -4.1;
-    x <= 4.1;
-    x += .65
-  ) {
-    cyl(
-      balcony,
-      .055, .055, 1.1,
-      M.metal,
-      x, ground + .56, -4.02
-    );
-  }
-
-  // Side railings.
-
-  for (const s of [-1, 1]) {
-    box(
-      balcony,
-      .13, .13, 6.3,
-      M.metal,
-      s * 4.25,
-      ground + 1.08,
-      -1.05
-    );
-
-    for (
-      let z = -3.9;
-      z < 2;
-      z += .7
-    ) {
-      cyl(
-        balcony,
-        .05, .05, 1.1,
-        M.metal,
-        s * 4.25,
-        ground + .56,
-        z
-      );
+  for (const side of [-1,1]) {
+    const x=side*4.25;
+    box(balcony,.18,.12,6.1,M.cream,x,railY,-.97,.035);
+    box(balcony,.09,.09,6.1,rail,x,ground+.20,-.97,.015);
+    for(let i=1;i<=12;i++) {
+      const z=-4.02+i*6.1/12;
+      const post=i%4===0;
+      box(balcony,post?.13:.065,1.04,post?.13:.065,rail,x,ground+.52,z,.012);
     }
   }
 
@@ -3901,50 +3851,21 @@ function resetLevel() {
 
   removeGum();
 
-  // V34: temporarily skip the cinematic and start at the balcony edge.
-  if (!PLAY_INTRO_ANIMATION) {
-    hands.visible = false;
-    intro = 0;
+  hands.visible = false;
+  intro = 0;
+  if (!firstWalkPending) {
     camera.position.set(0, height, EDGE);
     prepareAim();
-    message(
-      isHard()
-        ? 'CLICK TO LOCK YOUR AIM'
-        : 'HOLD CLICK TO CHARGE'
-    );
+    message(isHard() ? 'CLICK TO LOCK YOUR AIM' : 'HOLD CLICK TO CHARGE');
     return;
   }
-
-  camera.position.set(
-    0,
-    height,
-    START
-  );
-
+  firstWalkPending = false;
+  camera.position.set(0, height, START);
   yaw = 0;
   pitch = -.16;
-
   angles();
-
-  intro = 0;
   state = 'intro';
-
-  $('crosshair').classList.add(
-    'hidden'
-  );
-
-  $('powerHud').classList.add(
-    'hidden'
-  );
-
-  $('aimStatus').classList.add(
-    'hidden'
-  );
-
-  message(
-    'UNWRAPPING THE GUM...'
-  );
-
+  for (const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
   hud();
 }
 
@@ -3976,144 +3897,18 @@ $('startButton').addEventListener(
 
 function updateIntro(dt) {
   if (state !== 'intro') return;
-
   intro += dt;
-
-  const t = intro;
-
-  if (t < .8) {
-    message(
-      'UNWRAPPING THE GUM...'
-    );
-
-    const p = ease(t / .8);
-
-    flap.rotation.x =
-      -2.2 * p;
-
-    pack.rotation.z =
-      Math.sin(t * 7) * .008;
-
-    rightHand.g.rotation.z =
-      -.075 + .012 * p;
-
-    rightHand.fingers.forEach(f => {
-      f.tip.rotation.x =
-        -.28 - .12 * p;
-    });
-
-  } else if (t < 1.4) {
-    message(
-      'ONE FRESH STICK...'
-    );
-
-    const p =
-      ease((t - .8) / .6);
-
-    stick.position.set(
-      .16 + .10 * p,
-      .025 + .39 * p,
-      -.12 + .08 * p
-    );
-
-    rightHand.g.position.set(
-      .66,
-      -.44 + .045 * p,
-      -1.19
-    );
-
-    rightHand.fingers.forEach(f => {
-      f.tip.rotation.x =
-        -.40 + .12 * p;
-    });
-
-  } else if (t < 2) {
-    message('CHOMP CHOMP...');
-
-    const p =
-      ease((t - 1.4) / .6);
-
-    stick.position.y =
-      .415 + p * .26;
-
-    stick.position.z =
-      -.04 + p * .15;
-
-    pack.position.y =
-      -.23 - .52 * p;
-
-    leftHand.g.position.y =
-      -.44 - .52 * p;
-
-    rightHand.g.position.y =
-      -.395 - .52 * p;
-
-    chew.visible = true;
-
-    chew.scale.setScalar(
-      .75 +
-      Math.sin(t * 24) * .12
-    );
-
-  } else if (t < 3.5) {
-    message(
-      'TO THE BALCONY...'
-    );
-
-    hands.visible = false;
-
-    const p =
-      ease((t - 2) / 1.5);
-
-    camera.position.z =
-      lerp(START, EDGE, p);
-
-    camera.position.y =
-      height +
-      Math.sin((t - 2) * 17) *
-      .03 * (1 - p);
-
-    pitch =
-      lerp(-.16, -.48, p);
-
-    angles();
-
-  } else if (t < 4) {
-    message('THERE IT IS...');
-
-    camera.position.set(
-      0,
-      height,
-      EDGE
-    );
-
-    const a = aimAngles();
-
-    const p =
-      ease((t - 3.5) / .5);
-
-    yaw =
-      lerp(0, a.yaw, p);
-
-    pitch =
-      lerp(-.48, a.pitch, p);
-
-    angles();
-
-  } else {
-    camera.position.set(
-      0,
-      height,
-      EDGE
-    );
-
+  const p = Math.min(1, intro / 1.65);
+  const t = ease(p);
+  camera.position.set(0, height + Math.sin(p*Math.PI*10)*.045*Math.sin(p*Math.PI), lerp(START, EDGE, t));
+  pitch = lerp(-.16, -.48, t);
+  yaw = 0;
+  angles();
+  if (p >= 1) {
+    camera.position.set(0,height,EDGE);
     prepareAim();
-
-    message(
-      isHard()
-        ? 'CLICK TO LOCK YOUR AIM'
-        : 'HOLD CLICK TO CHARGE'
-    );
+    $('message').classList.remove('hidden');
+    message(isHard() ? 'CLICK TO LOCK YOUR AIM' : 'HOLD CLICK TO CHARGE');
   }
 }
 
@@ -5540,7 +5335,7 @@ function v17CreateRoadNetwork() {
         z,
         w: 3.6,
         h: .02,
-        d: .16
+        d: .28
       });
     }
   }
@@ -5557,7 +5352,7 @@ function v17CreateRoadNetwork() {
         x,
         y: .105,
         z,
-        w: .16,
+        w: .28,
         h: .02,
         d: 3.6
       });
