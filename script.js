@@ -1531,59 +1531,94 @@ function park(x, z, w, d, type) {
 // ============================================================
 
 const cars = [];
+const carPaints = ['#174b45','#4a7567','#d8e2c8','#ee4145','#fffdf1','#90192a'].map(c=>mat(c,.65));
+const carGlass = mat('#344e50',.35);
+const carRubber = mat('#292e2e');
+const carChrome = mat('#a5aaa0',.55);
+const carLights = mat('#fff2bd');
+const carTail = mat('#ee4145');
+const trafficLength = 280;
+const trafficGap = 2.4;
 
-function car(x, z, m, dir = 1) {
-  const g = new THREE.Group();
-
-  g.position.set(x, .2, z);
-
-  city.add(g);
-
-  box(
-    g,
-    3.6, .85, 1.9,
-    m,
-    0, .8, 0,
-    .36
-  );
-
-  box(
-    g,
-    2.05, .9, 1.7,
-    m,
-    -.2, 1.45, 0,
-    .28
-  );
-
-  box(
-    g,
-    1.3, .42, .08,
-    M.glass,
-    -.2, 1.52, -.88
-  );
-
-  for (const xx of [-1.1, 1.1]) {
-    for (const zz of [-.93, .93]) {
-      const wheel = cyl(
-        g,
-        .38, .38, .2,
-        M.black,
-        xx, .42, zz,
-        14
-      );
-
-      wheel.rotation.x = Math.PI / 2;
+// A tapered, flat-shaded prism along the vehicle's X axis.
+function carPrism(g, bottom, top, y0, y1, material) {
+  const vertices = [...bottom.map(([x,z])=>[x,y0,z]),...top.map(([x,z])=>[x,y1,z])].flat();
+  const indices = [0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);
+  const flat = geo.toNonIndexed(); geo.dispose(); flat.computeVertexNormals();
+  const mesh = new THREE.Mesh(flat,material); mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh);
+  return mesh;
+}
+function carQuad(g, points, material) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([points[0],points[1],points[2],points[0],points[2],points[3]].flat(),3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo,material); g.add(mesh); return mesh;
+}
+carGlass.side = THREE.DoubleSide;
+function car(x,z,m,dir=1) {
+  const g = new THREE.Group(); city.add(g);
+  const type = Math.floor(rand()*3), paint=carPaints[Math.floor(rand()*carPaints.length)];
+  const truck=type===2, suv=type===0;
+  const L=truck?4.8:suv?4.1:3.8, W=truck?2.05:1.85, half=L/2, w=W/2;
+  const radius=truck?.43:.38, axle=half-.85;
+  const rect=(a,b,c)=>[[a,-c],[b,-c],[b,c],[a,c]];
+  const part=(l,h,d,material,x=0,y=0,z=0)=>box(g,l,h,d,material,x,y,z,.005);
+  carPrism(g,rect(-half+.12,half-.12,w-.06),rect(-half,half,w),.43,1.04,paint);
+  const rear=truck?-.62:-half+.16, front=half-.88;
+  const roofRear=truck?-.48:rear+.20, roofFront=front-(suv?.20:.48), roofY=suv?2.20:truck?2.04:1.88;
+  carPrism(g,rect(rear,front,w-.06),rect(roofRear,roofFront,w-.20),1.04,roofY,paint);
+  // Windows sit on the actual sloping cabin surfaces.
+  const low=1.13, high=roofY-.09;
+  const t0=(low-1.04)/(roofY-1.04), t1=(high-1.04)/(roofY-1.04);
+  const mix=(a,b,t)=>a+(b-a)*t;
+  for(const end of [0,1]) {
+    const a=end?front:rear,b=end?roofFront:roofRear, sign=end?1:-1;
+    const x0=mix(a,b,t0)+sign*.015,x1=mix(a,b,t1)+sign*.015;
+    const z0=mix(w-.06,w-.20,t0)-.08,z1=mix(w-.06,w-.20,t1)-.08;
+    carQuad(g,[[x0,low,-z0],[x0,low,z0],[x1,high,z1],[x1,high,-z1]],carGlass);
+  }
+  for(const side of [-1,1]) {
+    const z0=side*(mix(w-.06,w-.20,t0)+.014),z1=side*(mix(w-.06,w-.20,t1)+.014);
+    const a0=mix(rear,roofRear,t0)+.09,b0=mix(front,roofFront,t0)-.09;
+    const a1=mix(rear,roofRear,t1)+.09,b1=mix(front,roofFront,t1)-.09;
+    const sections=truck?1:2;
+    for(let i=0;i<sections;i++) {
+      const u=i/sections+.025,v=(i+1)/sections-.025;
+      carQuad(g,[[mix(a0,b0,u),low,z0],[mix(a0,b0,v),low,z0],[mix(a1,b1,v),high,z1],[mix(a1,b1,u),high,z1]],carGlass);
+    }
+    part(.23,.055,.035,carRubber,front-.65,.96,side*(w+.015));
+    part(.23,.16,.20,paint,front-.08,1.19,side*(w+.09));
+    if(truck) {
+      part(half+rear,.27,.12,paint,(-half+rear)/2,1.17,side*(w-.06));
+      part(L-.16,.13,.025,M.white,0,.83,side*(w+.012));
     }
   }
-
-  g.rotation.y =
-    dir < 0 ? Math.PI : 0;
-
-  cars.push({
-    g,
-    dir,
-    speed: 1.4 + rand() * 2
-  });
+  if(truck) {part(.13,.27,W,paint,-half+.065,1.17);part(half+rear,.045,W-.28,carRubber,(-half+rear)/2,1.065);}
+  for(const end of [-1,1]) part(.16,.20,W+.06,carRubber,end*(half+.025),.49);
+  part(.035,.18,W*.43,carRubber,half+.018,.79);
+  for(const side of [-1,1]) {
+    if(suv) {const lamp=cyl(g,.16,.16,.055,carLights,half+.035,.80,side*w*.68,10);lamp.rotation.z=Math.PI/2;}
+    else part(.055,.18,.35,carLights,half+.025,.80,side*w*.68);
+    part(.055,.19,.34,carTail,-half-.025,.82,side*w*.68);
+  }
+  const wheels=[];
+  for(const xx of [-axle,axle]) for(const side of [-1,1]) {
+    const pivot=new THREE.Group(); pivot.position.set(xx,radius,side*(w-.025));g.add(pivot);
+    const tire=cyl(pivot,radius,radius,.25,carRubber,0,0,0,12);tire.rotation.x=Math.PI/2;
+    const hub=cyl(pivot,radius*.57,radius*.57,.028,carChrome,0,0,side*.14,10);hub.rotation.x=Math.PI/2;
+    wheels.push(pivot);
+  }
+  // Even initial spacing prevents overlap before the first animation frame.
+  const laneIndex=cars.filter(c=>c.dir===dir).length;
+  const count=dir===1?6:7;
+  const u=(laneIndex+.5)*trafficLength/count;
+  g.position.set(dir*(u-trafficLength/2),.10,z);
+  g.rotation.y=dir<0?Math.PI:0;
+  const cruise=2.0+rand()*1.5;
+  cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise});
 }
 
 // ============================================================
@@ -2076,17 +2111,23 @@ function updatePeople(dt) {
 }
 
 function updateCars(dt) {
-  for (const c of cars) {
-    c.g.position.x +=
-      c.dir * c.speed * dt;
-
-    if (c.g.position.x > 140) {
-      c.g.position.x = -140;
-    }
-
-    if (c.g.position.x < -140) {
-      c.g.position.x = 140;
-    }
+  dt=Math.max(0,Math.min(dt,.1));
+  for(const dir of [-1,1]) {
+    const lane=cars.filter(c=>c.dir===dir).sort((a,b)=>a.u-b.u);
+    const moves=lane.map((c,i)=>{
+      const next=lane[(i+1)%lane.length];
+      const distance=lane.length===1?trafficLength:(next.u-c.u+trafficLength)%trafficLength;
+      const gap=distance-(c.length+next.length)/2-trafficGap;
+      const desired=Math.min(c.cruise,Math.max(0,gap*.8));
+      const speed=desired<c.speed?desired:Math.min(desired,c.speed+dt*.7);
+      return Math.min(speed*dt,Math.max(0,gap));
+    });
+    lane.forEach((c,i)=>{
+      const move=moves[i]; c.speed=dt>0?move/dt:c.speed;
+      c.u=(c.u+move)%trafficLength;
+      c.g.position.x=dir*(c.u-trafficLength/2);
+      for(const wheel of c.wheels) wheel.rotation.z-=move/c.radius;
+    });
   }
 }
 
