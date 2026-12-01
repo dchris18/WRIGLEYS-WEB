@@ -2028,14 +2028,17 @@ function pedestrian(x,z,dir,speed,i) {
   const shoulder=female?.32:.38, hip=female?.32:.29, waist=female?.24:.29;
   const longCoat=r()<.35, puffer=!longCoat&&r()<.55;
   winterForm(g,[[.89,hip,.19],[1.05,hip,.20],[1.28,waist,.18],[1.48,shoulder,.22],[1.61,shoulder*.82,.19],[1.69,.15,.13]],coat);
-  if(longCoat) winterForm(g,[[.70,hip+.035,.22],[.91,hip+.025,.22],[1.05,hip,.20]],coat);
+  if(longCoat) winterForm(g,[[.94,hip+.065,.245],[1.02,hip+.04,.23],[1.08,hip,.20]],coat);
   if(puffer) for(const y of [1.08,1.25,1.42]) winterForm(g,[[y,waist+.035,.205],[y+.035,waist+.035,.205]],coat);
   box(g,.025,.54,.025,winterBoot,0,1.36,-.205,.004);
   for(const side of [-1,1]) {const pocket=box(g,.12,.025,.025,winterBoot,side*.16,1.13,-.195,.005);pocket.rotation.z=side*.35;}
   winterForm(g,[[1.60,.105,.105],[1.80,.10,.10]],skin);
   winterForm(g,[[1.73,.10,.12,-.025],[1.80,.17,.16,-.02],[1.96,.205,.185],[2.10,.19,.17],[2.19,.11,.11]],skin);
   // Hair behind the face, with longer hair on some characters.
-  winterForm(g,[[female&&r()<.65?1.55:1.88,.18,.09,.12],[2.06,.21,.12,.09],[2.18,.15,.13,.03]],hair);
+  const longHair=female&&r()<.65;
+  winterForm(g,[[longHair?1.55:1.88,.18,.09,.12],[2.06,.21,.12,.09],[2.18,.15,.13,.03]],hair);
+  // Continuous scalp cap, with a raised front hairline.
+  winterForm(g,[[2.065,.204,.183,.008],[2.13,.191,.175],[2.20,.135,.125],[2.235,.055,.055]],hair);
   if(r()<.78) {
     winterForm(g,[[2.02,.216,.19],[2.10,.22,.195],[2.23,.19,.17],[2.30,.10,.10]],hat);
     winterForm(g,[[2.01,.225,.20],[2.075,.225,.20]],hat);
@@ -2044,7 +2047,7 @@ function pedestrian(x,z,dir,speed,i) {
   if(r()<.65) {winterForm(g,[[1.63,.16,.15],[1.73,.17,.16],[1.78,.14,.14]],scarf);box(g,.13,.32,.045,scarf,.09,1.50,-.19,.012);}
   const arms=[],legs=[],knees=[],elbows=[];
   for(const side of [-1,1]) {
-    const a=new THREE.Group();a.position.set(side*(shoulder-.025),1.53,0);g.add(a);a.rotation.z=side*.10;
+    const a=new THREE.Group();a.position.set(side*(shoulder+.045),1.53,0);g.add(a);a.rotation.z=side*.16;
     winterForm(a,[[-.32,.095,.10],[-.18,.12,.12],[.04,.135,.135]],coat);
     const e=new THREE.Group();e.position.y=-.30;a.add(e);
     winterForm(e,[[-.30,.075,.085],[-.12,.10,.105],[.035,.10,.105]],coat);
@@ -2059,62 +2062,73 @@ function pedestrian(x,z,dir,speed,i) {
   }
   g.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
   const scale=.85+rand()*.25;g.scale.setScalar(scale*(female?.95:1));
-  pedestrians.push({g,dir,speed,arms,legs,knees,elbows,phase:rand()*6.28,reaction:0,scale:scale*(female?.95:1)});
+  pedestrians.push({g,dir,speed,arms,legs,knees,elbows,phase:rand()*6.28,reaction:0,walkSpeed:0,homeZ:z,scale:scale*(female?.95:1)});
 }
 
+// Walkable strips and conservative collision envelopes in world units.
+function pedestrianClear(p,x,z) {
+  const radius=.48*p.scale;
+  if(Math.hypot(x-target.x,z-target.z)<.83+radius) return false;
+  for(const b of placedBuildings) {
+    if(Math.abs(x-b.x)<b.w/2+radius+.85 && Math.abs(z-b.z)<b.d/2+radius+2.5) return false;
+  }
+  for(const q of pedestrians) {
+    if(q!==p && Math.hypot(x-q.g.position.x,z-q.g.position.z)<radius+.48*q.scale+.16) return false;
+  }
+  return true;
+}
+function pedestrianStrip(p) {
+  return p.homeZ < -40 ? [-47.5,-46] : p.homeZ < -10 ? [-21,-13] : [-6,-3.5];
+}
 function updatePeople(dt) {
-  for (const p of pedestrians) {
-    p.phase += dt * p.speed * 5;
-
-    if (p.reaction > 0) {
-      p.reaction = Math.max(
-        0,
-        p.reaction - dt
-      );
-
-      const k = Math.sin(
-        (1 - p.reaction / .8) *
-        Math.PI
-      );
-
-      p.arms[0].rotation.z = -k * 2;
-      p.arms[1].rotation.z = k * 2;
-
-      p.g.position.y =
-        .4 + k * .2;
-
-      continue;
+  dt=Math.min(dt,.05);
+  for(const p of pedestrians) {
+    const pos=p.g.position, [lo,hi]=pedestrianStrip(p);
+    // Resolve unsafe initial placements before walking.
+    if(!p.routeReady) {
+      let found=false;
+      for(let k=0;k<280&&!found;k++) {
+        const x=k===0?pos.x:-138+((pos.x+138+k*7.37)%276+276)%276;
+        for(const z of [clamp(p.homeZ,lo,hi),lo,(lo+hi)/2,hi]) {
+          if(pedestrianClear(p,x,z)) {pos.x=x;pos.z=z;found=true;break;}
+        }
+      }
+      p.routeReady=found;
+      p.g.visible=found;
+      if(!found) continue;
     }
-
-    p.arms.forEach(
-      (a,i) => a.rotation.z = i===0?-.10:.10
-    );
-
-    p.g.position.x +=
-      p.dir * p.speed * dt;
-
-    if (p.g.position.x > 140) {
-      p.g.position.x = -140;
+    let moved=0;
+    if(p.reaction>0) p.reaction=Math.max(0,p.reaction-dt);
+    else {
+      const step=p.speed*dt;
+      let nx=pos.x+p.dir*step;
+      if(Math.abs(nx)>138) {p.dir*=-1;nx=pos.x+p.dir*step;}
+      const lane=clamp(p.homeZ+(p.dir>0?.55:-.55),lo,hi);
+      const dz=clamp(lane-pos.z,-step*.45,step*.45);
+      const candidates=[[nx,pos.z+dz],[nx,pos.z],[nx,clamp(pos.z+step*.85,lo,hi)],[nx,clamp(pos.z-step*.85,lo,hi)],[pos.x,clamp(pos.z+p.dir*step,lo,hi)]];
+      for(const [x,z] of candidates) {
+        if(pedestrianClear(p,x,z)) {moved=Math.hypot(x-pos.x,z-pos.z);pos.x=x;pos.z=z;break;}
+      }
+      // Turn back if a narrow sidewalk remains blocked.
+      p.blocked=moved<step*.1?(p.blocked||0)+dt:0;
+      if(p.blocked>1.4) {p.dir*=-1;p.blocked=0;}
     }
-
-    if (p.g.position.x < -140) {
-      p.g.position.x = 140;
+    p.walkSpeed=lerp(p.walkSpeed,moved/Math.max(dt,.001),1-Math.exp(-dt*9));
+    const amp=clamp(p.walkSpeed/1.1,0,1);
+    p.phase+=moved*5.5;
+    const heading=p.dir>0?-Math.PI/2:Math.PI/2;
+    const delta=Math.atan2(Math.sin(heading-p.g.rotation.y),Math.cos(heading-p.g.rotation.y));
+    p.g.rotation.y+=delta*(1-Math.exp(-dt*8));
+    for(let i=0;i<2;i++) {
+      const side=i===0?-1:1, t=p.phase+i*Math.PI, wave=Math.sin(t);
+      p.legs[i].rotation.x=wave*.29*amp;
+      p.knees[i].rotation.x=Math.max(0,-wave)*.38*amp;
+      p.arms[i].rotation.x=-wave*.19*amp;
+      p.arms[i].rotation.z=side*(.16+(p.reaction>0?.45:0));
+      p.elbows[i].rotation.x=-.12-Math.max(0,wave)*.10*amp;
     }
-
-    const s = Math.sin(p.phase);
-
-    p.legs[0].rotation.x = s * .5;
-    p.legs[1].rotation.x = -s * .5;
-
-    p.arms[0].rotation.x = -s * .4;
-    p.arms[1].rotation.x = s * .4;
-    p.knees[0].rotation.x = Math.max(0,-s)*.55;
-    p.knees[1].rotation.x = Math.max(0,s)*.55;
-    p.elbows[0].rotation.x = -.15-Math.max(0,s)*.22;
-    p.elbows[1].rotation.x = -.15-Math.max(0,-s)*.22;
-
-    p.g.position.y =
-      .4 + Math.abs(s) * .04;
+    pos.y=.4+(1-Math.cos(p.phase*2))*.018*amp;
+    p.g.rotation.z=Math.sin(p.phase)*.018*amp;
   }
 }
 
