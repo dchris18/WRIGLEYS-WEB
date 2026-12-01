@@ -1995,115 +1995,71 @@ function createCity(level) {
 
 const pedestrians = [];
 
-function pedestrian(
-  x, z, dir, speed, i
-) {
-  const g = new THREE.Group();
-
-  g.position.set(x, .4, z);
-
-  peopleGroup.add(g);
-
-  const shirt =
-    shirts[i % shirts.length];
-
-  const skin =
-    i % 4 === 0
-      ? M.sand
-      : M.skin;
-
-  const torso = ball(
-    g, .48, shirt, 0, 1.28
-  );
-
-  torso.scale.set(
-    .95, 1.12, .75
-  );
-
-  ball(
-    g, .36, skin, 0, 2.03
-  );
-
-  const hair = ball(
-    g,
-    .36,
-    i % 3 ? M.brown : M.dark,
-    0, 2.27
-  );
-
-  hair.scale.y = .43;
-
-  const arms = [];
-  const legs = [];
-
-  for (const s of [-1, 1]) {
-    const a = new THREE.Group();
-
-    a.position.set(
-      s * .47, 1.55, 0
-    );
-
-    g.add(a);
-
-    box(
-      a,
-      .24, .65, .25,
-      shirt,
-      0, -.33, 0,
-      .12
-    );
-
-    ball(
-      a, .13, skin, 0, -.7
-    );
-
-    arms.push(a);
-
-    const l = new THREE.Group();
-
-    l.position.set(
-      s * .2, .88, 0
-    );
-
-    g.add(l);
-
-    box(
-      l,
-      .27, .7, .3,
-      M.navy,
-      0, -.35
-    );
-
-    box(
-      l,
-      .35, .17, .47,
-      M.black,
-      0, -.72, -.08
-    );
-
-    legs.push(l);
+// Shared low-poly clothing and anatomical mesh profiles.
+const winterColors = ['#174b45','#4a7567','#d8e2c8','#ee4145','#fffdf1','#90192a'].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95,flatShading:true}));
+const winterSkin = ['#f0c4a1','#d8a17b','#a96e50','#70452f','#e5b18d'].map(c=>mat(c));
+const winterHair = ['#332820','#654332','#b68c50','#211e1b'].map(c=>mat(c));
+const winterBoot = mat('#293c36');
+const winterMeshCache = new Map();
+// Each ring specifies height, half width, half depth and optional depth offset.
+function winterForm(parent, rings, material, x=0,y=0,z=0) {
+  const key=JSON.stringify(rings);
+  if(!winterMeshCache.has(key)) {
+    const vertices=[], indices=[], n=8;
+    for(const [h,w,d,offset=0] of rings) for(let j=0;j<n;j++) {
+      const a=(j+.5)*Math.PI*2/n;
+      vertices.push(Math.cos(a)*w,h,Math.sin(a)*d+offset);
+    }
+    for(let k=0;k<rings.length-1;k++) for(let j=0;j<n;j++) {
+      const a=k*n+j,b=k*n+(j+1)%n,c=a+n,e=b+n;
+      indices.push(a,c,b,b,c,e);
+    }
+    for(let j=1;j<n-1;j++) {indices.push(0,j,j+1);const a=(rings.length-1)*n;indices.push(a,a+j+1,a+j);}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);
+    const flat=geo.toNonIndexed();flat.computeVertexNormals();geo.dispose();winterMeshCache.set(key,flat);
   }
-
-  g.rotation.y =
-    dir > 0
-      ? -Math.PI / 2
-      : Math.PI / 2;
-
-  const scale =
-    .85 + rand() * .25;
-
-  g.scale.setScalar(scale);
-
-  pedestrians.push({
-    g,
-    dir,
-    speed,
-    arms,
-    legs,
-    phase: rand() * 6.28,
-    reaction: 0,
-    scale
-  });
+  const mesh=new THREE.Mesh(winterMeshCache.get(key),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function pedestrian(x,z,dir,speed,i) {
+  const g=new THREE.Group();g.position.set(x,.4,z);peopleGroup.add(g);
+  // Independent random stream preserves the existing city layout.
+  const r=rng(83219+floor*9173+i*7919), choose=a=>a[Math.floor(r()*a.length)];
+  const female=i%2===0, coat=choose(winterColors), pants=choose(winterColors), hat=choose(winterColors), scarf=choose(winterColors), skin=choose(winterSkin), hair=choose(winterHair);
+  const shoulder=female?.32:.38, hip=female?.32:.29, waist=female?.24:.29;
+  const longCoat=r()<.35, puffer=!longCoat&&r()<.55;
+  winterForm(g,[[.89,hip,.19],[1.05,hip,.20],[1.28,waist,.18],[1.48,shoulder,.22],[1.61,shoulder*.82,.19],[1.69,.15,.13]],coat);
+  if(longCoat) winterForm(g,[[.70,hip+.035,.22],[.91,hip+.025,.22],[1.05,hip,.20]],coat);
+  if(puffer) for(const y of [1.08,1.25,1.42]) winterForm(g,[[y,waist+.035,.205],[y+.035,waist+.035,.205]],coat);
+  box(g,.025,.54,.025,winterBoot,0,1.36,-.205,.004);
+  for(const side of [-1,1]) {const pocket=box(g,.12,.025,.025,winterBoot,side*.16,1.13,-.195,.005);pocket.rotation.z=side*.35;}
+  winterForm(g,[[1.60,.105,.105],[1.80,.10,.10]],skin);
+  winterForm(g,[[1.73,.10,.12,-.025],[1.80,.17,.16,-.02],[1.96,.205,.185],[2.10,.19,.17],[2.19,.11,.11]],skin);
+  // Hair behind the face, with longer hair on some characters.
+  winterForm(g,[[female&&r()<.65?1.55:1.88,.18,.09,.12],[2.06,.21,.12,.09],[2.18,.15,.13,.03]],hair);
+  if(r()<.78) {
+    winterForm(g,[[2.02,.216,.19],[2.10,.22,.195],[2.23,.19,.17],[2.30,.10,.10]],hat);
+    winterForm(g,[[2.01,.225,.20],[2.075,.225,.20]],hat);
+    if(r()<.35) winterForm(g,[[2.28,.06,.06],[2.34,.075,.075],[2.40,.025,.025]],hat);
+  }
+  if(r()<.65) {winterForm(g,[[1.63,.16,.15],[1.73,.17,.16],[1.78,.14,.14]],scarf);box(g,.13,.32,.045,scarf,.09,1.50,-.19,.012);}
+  const arms=[],legs=[],knees=[],elbows=[];
+  for(const side of [-1,1]) {
+    const a=new THREE.Group();a.position.set(side*(shoulder-.025),1.53,0);g.add(a);a.rotation.z=side*.10;
+    winterForm(a,[[-.32,.095,.10],[-.18,.12,.12],[.04,.135,.135]],coat);
+    const e=new THREE.Group();e.position.y=-.30;a.add(e);
+    winterForm(e,[[-.30,.075,.085],[-.12,.10,.105],[.035,.10,.105]],coat);
+    winterForm(e,[[-.43,.065,.075],[-.37,.09,.085],[-.28,.075,.075]],r()<.7?hat:skin);
+    arms.push(a);elbows.push(e);
+    const l=new THREE.Group();l.position.set(side*.155,.94,0);g.add(l);
+    winterForm(l,[[-.43,.115,.115],[-.20,.14,.145],[.035,.15,.15]],pants);
+    const k=new THREE.Group();k.position.y=-.40;l.add(k);
+    winterForm(k,[[-.40,.09,.10],[-.19,.105,.115],[.04,.115,.115]],pants);
+    winterForm(k,[[-.54,.12,.19,-.07],[-.43,.125,.20,-.07],[-.35,.10,.105]],winterBoot);
+    legs.push(l);knees.push(k);
+  }
+  g.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
+  const scale=.85+rand()*.25;g.scale.setScalar(scale*(female?.95:1));
+  pedestrians.push({g,dir,speed,arms,legs,knees,elbows,phase:rand()*6.28,reaction:0,scale:scale*(female?.95:1)});
 }
 
 function updatePeople(dt) {
@@ -2131,7 +2087,7 @@ function updatePeople(dt) {
     }
 
     p.arms.forEach(
-      a => a.rotation.z = 0
+      (a,i) => a.rotation.z = i===0?-.10:.10
     );
 
     p.g.position.x +=
@@ -2152,6 +2108,10 @@ function updatePeople(dt) {
 
     p.arms[0].rotation.x = -s * .4;
     p.arms[1].rotation.x = s * .4;
+    p.knees[0].rotation.x = Math.max(0,-s)*.55;
+    p.knees[1].rotation.x = Math.max(0,s)*.55;
+    p.elbows[0].rotation.x = -.15-Math.max(0,s)*.22;
+    p.elbows[1].rotation.x = -.15-Math.max(0,-s)*.22;
 
     p.g.position.y =
       .4 + Math.abs(s) * .04;
