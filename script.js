@@ -5289,3 +5289,64 @@ v17RecolorTrashCan();
 console.log(
   'GUM SPIT V17 loaded: extended city, connected streets, red accents and updated grass.'
 );
+
+// V22: distant mountain tunnel portals aligned with major streets.
+const tunnelGroup = new THREE.Group();
+scene.add(tunnelGroup);
+const tunnelRay = new THREE.Raycaster();
+mountainGroup.updateMatrixWorld(true);
+const tunnelMat = color => new THREE.MeshBasicMaterial({color, fog:false, toneMapped:false, side:THREE.DoubleSide});
+const tunnelTrim = tunnelMat('#a9bfae');
+const tunnelIvory = tunnelMat('#e6e4d3');
+const tunnelDark = tunnelMat('#294b45');
+const tunnelRoad = tunnelMat('#c8c6b7');
+function tunnelArch(r, spring) {
+  const s = new THREE.Shape();
+  s.moveTo(-r,0); s.lineTo(r,0); s.lineTo(r,spring);
+  s.absarc(0,spring,r,0,Math.PI,false); s.lineTo(-r,0);
+  return s;
+}
+function tunnelRing(outer, inner, spring) {
+  const s = tunnelArch(outer,spring);
+  const h = new THREE.Path();
+  h.moveTo(-inner,-.1); h.lineTo(-inner,spring);
+  h.absarc(0,spring,inner,Math.PI,0,true);
+  h.lineTo(inner,-.1); h.lineTo(-inner,-.1);
+  // Use a closed arch ring above a shared ground line.
+  const ring = new THREE.Shape();
+  ring.moveTo(-outer,0); ring.lineTo(-outer,spring);
+  ring.absarc(0,spring,outer,Math.PI,0,true);
+  ring.lineTo(outer,0); ring.lineTo(inner,0); ring.lineTo(inner,spring);
+  ring.absarc(0,spring,inner,0,Math.PI,false);
+  ring.lineTo(-inner,0); ring.closePath();
+  return ring;
+}
+function addMountainTunnel(x,z,dx,dz) {
+  const dir = new THREE.Vector3(dx,0,dz);
+  tunnelRay.set(new THREE.Vector3(x,18,z),dir);
+  const hit = tunnelRay.intersectObjects(mountainGroup.children,false)[0];
+  if (!hit) return;
+  const end = hit.point.clone().addScaledVector(dir,-9);
+  const g = new THREE.Group();
+  g.position.set(end.x,.12,end.z);
+  g.rotation.y = Math.atan2(-dx,-dz);
+  tunnelGroup.add(g);
+  function archMesh(shape,material,depth,zOffset) {
+    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:16}),material);
+    mesh.position.z=zOffset; g.add(mesh);
+  }
+  archMesh(tunnelArch(8.4,5),tunnelDark,.15,-2.5);
+  archMesh(tunnelRing(10.8,8.4,5),tunnelTrim,4,-2.4);
+  archMesh(tunnelRing(9.5,8.4,5),tunnelIvory,.45,1.65);
+  const length = Math.hypot(end.x-x,end.z-z)+3;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(13,length),tunnelRoad);
+  road.rotation.x=-Math.PI/2;
+  road.rotation.z=Math.atan2(dx,dz);
+  road.position.set((x+end.x)/2,.09,(z+end.z)/2);
+  tunnelGroup.add(road);
+}
+for (const x of [-96,0,96]) addMountainTunnel(x,-514,0,-1);
+addMountainTunnel(0,344,0,1);
+for (const side of [-1,1]) {
+  for (const z of [-82,55]) addMountainTunnel(side*432,z,side,0);
+}
