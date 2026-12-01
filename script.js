@@ -5691,104 +5691,90 @@ for (const side of [-1,1]) {
 }
 
 
-// V40 — Wrigley's Gum Drop start menu only.
+// V42 — custom Gum Drop title badge, based on approved mockup.
 {
   document.title = "Wrigley's Gum Drop";
   const panel = document.querySelector('#startScreen .panel');
   panel.querySelectorAll(':scope > .eyebrow, :scope > p, :scope > .small').forEach(el => el.remove());
   const heading = panel.querySelector('h1');
-  const logo = document.createElement('img');
-  logo.src = './Icons/wrigleys_gum_drop.png';
-  logo.alt = "Wrigley's Gum Drop";
-  logo.className = 'gum-drop-logo';
-  heading.replaceChildren(logo);
-  heading.classList.add('gum-drop-heading');
+  heading.className = 'gum-drop-heading';
+  heading.setAttribute('aria-label', "Wrigley's Gum Drop");
+  heading.replaceChildren();
+  for (const part of ['brand','round']) {
+    const logo = document.createElement('img');
+    logo.src = './Icons/wrigleys_gum_drop.png';
+    logo.alt = ''; logo.className = 'gum-logo-' + part;
+    logo.draggable = false; heading.appendChild(logo);
+  }
   const normal = panel.querySelector('input[value="normal"] + span strong');
   if (normal) normal.textContent = 'MEDIUM';
-  const menuStyle = document.createElement('style');
-  menuStyle.textContent = `
-    #startScreen .panel {
-      background: transparent;
-      border: 0;
-      box-shadow: none;
-      position: relative;
-      isolation: isolate;
-      overflow: visible;
-      padding: 24px 28px 25px;
-      width: min(490px, 90vw);
-      filter: drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 2px 0 #174b45) drop-shadow(3px 3px 0 #174b45);
-    }
-    #startScreen .panel::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background: #d8e2c8;
-      clip-path: path('M 0 0');
-      clip-path: url(#gum-menu-shape);
-    }
-    #startScreen .gum-drop-heading { position: relative; }
-    #startScreen .gum-drop-heading { margin: 0 auto 24px; line-height: 0; }
-    #startScreen .gum-drop-logo { display: block; width: min(100%, 280px); max-height: 43dvh; object-fit: contain; margin: auto; }
-    #startScreen .difficultyTitle { color: #184b45; }
-    #startScreen .difficultyChoice input:not(:checked) + span { background: #fffdf1; border-color: #4a7567; }
-    #startScreen .difficultyChoice input:not(:checked) + span strong { color: #184b45; }
-    #startScreen .difficultyChoice input:not(:checked) + span small { color: #4a7567; }
-    #startScreen .difficultyChoice input:checked + span { background: #ee4145; border-color: #184b45; box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567; }
-    #startScreen #startButton { border-color: #174b45; box-shadow: 1px 1px 0 #174b45, 2px 2px 0 #174b45, 3px 3px 0 #174b45, 4px 4px 0 #174b45, 5px 5px 0 #174b45; }
-  `;
-  document.head.appendChild(menuStyle);
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('width','0'); svg.setAttribute('height','0');
-  svg.style.position = 'absolute';
-  svg.innerHTML = '<defs><clipPath id="gum-menu-shape" clipPathUnits="userSpaceOnUse"><path/></clipPath></defs>';
-  document.body.appendChild(svg);
-  const path = svg.querySelector('path');
-  function shapeMenu() {
-    const w=panel.clientWidth, h=panel.clientHeight;
-    if (!w || !h) return;
-    const x=w/2, topHalf=Math.min(w/2-12, logo.clientWidth/2+24);
-    const left=x-topHalf, right=x+topHalf;
-    const y=heading.offsetTop, lh=heading.offsetHeight;
-    const neck=y+lh*.24, mid=y+lh*.61, bottom=y+lh+12;
-    const base=Math.max(bottom+4,panel.querySelector('.difficulty').offsetTop-12);
-    const radius=Math.min(topHalf-10,logo.clientWidth*.42+16);
-    const l=x-radius, r=x+radius;
-    path.setAttribute('d', `M ${left+14} 0 H ${right-14} Q ${right} 0 ${right} 14 V ${neck-12} Q ${right} ${neck} ${r-12} ${neck+8} Q ${r+10} ${mid-25} ${r} ${mid} Q ${r} ${bottom-18} ${x+radius*.55} ${bottom} Q ${x+radius*.48} ${base} ${w-18} ${base} Q ${w} ${base} ${w} ${base+18} V ${h-18} Q ${w} ${h} ${w-18} ${h} H 18 Q 0 ${h} 0 ${h-18} V ${base+18} Q 0 ${base} 18 ${base} Q ${x-radius*.48} ${base} ${x-radius*.55} ${bottom} Q ${l} ${bottom-18} ${l} ${mid} Q ${l-10} ${mid-25} ${l+12} ${neck+8} Q ${left} ${neck} ${left} ${neck-12} V 14 Q ${left} 0 ${left+14} 0 Z`);
-  }
-  new ResizeObserver(shapeMenu).observe(panel);
-  logo.addEventListener('load',shapeMenu);
-  shapeMenu();
-}
-
-// V41 — matching Gum Drop result menus.
-{
-  const panel = document.querySelector('#resultScreen .panel');
+  svg.setAttribute('viewBox','0 0 1000 1160');
+  svg.setAttribute('aria-hidden','true');
+  svg.classList.add('gum-badge');
+  const outline = 'M 125 20 H 875 Q 925 20 925 70 V 205 Q 925 250 875 250 H 790 Q 765 250 780 276 C 970 480 880 645 770 735 Q 746 760 785 760 H 940 Q 985 760 985 805 V 1020 Q 985 1065 940 1065 H 805 Q 780 1065 780 1090 V 1100 Q 780 1140 735 1140 H 265 Q 220 1140 220 1100 V 1090 Q 220 1065 195 1065 H 60 Q 15 1065 15 1020 V 805 Q 15 760 60 760 H 215 Q 254 760 230 735 C 120 645 30 480 220 276 Q 235 250 210 250 H 125 Q 75 250 75 205 V 70 Q 75 20 125 20 Z';
+  svg.innerHTML = `<path d="${outline}" fill="#d8e2c8" stroke="#174b45" stroke-width="12" stroke-linejoin="round"/>`;
+  panel.prepend(svg);
   const style = document.createElement('style');
   style.textContent = `
-    #resultScreen .panel {
-      position: relative; isolation: isolate; background: transparent;
-      border: 0; box-shadow: none; width: min(490px, 90vw);
-      padding: 32px 30px 28px;
-      filter: drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 2px 0 #174b45) drop-shadow(3px 3px 0 #174b45);
-    }
-    #resultScreen .panel::before {
-      content: ''; position: absolute; inset: 0; z-index: -1;
-      background: #d8e2c8; clip-path: url(#gum-result-shape);
-    }
-    #resultScreen .eyebrow { color: #4a7567; }
-    #resultScreen h2 { color: #ee4145; font-weight: 900; margin: 15px 0 18px; font-size: clamp(36px, 7vw, 56px); }
-    #resultScreen p { color: #174b45; max-width: 85%; margin: 0 auto 16px; overflow-wrap: anywhere; }
-    #resultScreen #resultButton { background: #ee4145; color: #fffdf1; border-color: #174b45; box-shadow: 1px 1px 0 #174b45, 2px 2px 0 #174b45, 3px 3px 0 #174b45, 4px 4px 0 #174b45, 5px 5px 0 #174b45; }
+    #startScreen .panel { position:relative; isolation:isolate; background:transparent; border:0; box-shadow:none; padding:0; width:min(620px, 92vw, 78dvh); aspect-ratio:1000 / 1160; overflow:visible; container-type:inline-size; }
+    #startScreen .gum-badge { position:absolute; inset:0; width:100%; height:100%; z-index:-1; overflow:visible; filter:drop-shadow(2px 3px 0 #174b45) drop-shadow(2px 3px 0 #174b45); pointer-events:none; }
+    #startScreen .gum-drop-heading { position:absolute; inset:0; margin:0; line-height:0; pointer-events:none; }
+    #startScreen .gum-drop-heading img { position:absolute; display:block; height:auto; max-width:none; left:50%; transform:translateX(-50%); }
+    #startScreen .gum-logo-brand { width:80%; top:3%; clip-path:inset(0 0 75% 0); }
+    #startScreen .gum-logo-round { width:72%; top:2%; clip-path:inset(25% 0 0 0); }
+    #startScreen .difficulty { position:absolute; top:67%; left:7%; width:86%; max-width:none; margin:0; }
+    #startScreen .difficultyTitle { color:#174b45; font-size:clamp(9px,2.7cqw,17px); letter-spacing:.15em; margin-bottom:3cqw; }
+    #startScreen .difficultyChoices { gap:2cqw; }
+    #startScreen .difficultyChoice span { min-height:0; height:10.5cqw; padding:1cqw .4cqw; gap:.6cqw; border:2px solid #174b45; border-radius:2.4cqw; }
+    #startScreen .difficultyChoice strong { font-size:clamp(9px,2.6cqw,16px); }
+    #startScreen .difficultyChoice small { font-size:clamp(7px,1.95cqw,12px); }
+    #startScreen .difficultyChoice input:not(:checked) + span { background:#fffdf1; border-color:#174b45; }
+    #startScreen .difficultyChoice input:not(:checked) + span strong { color:#184b45; }
+    #startScreen .difficultyChoice input:not(:checked) + span small { color:#4a7567; }
+    #startScreen .difficultyChoice input:checked + span { background:#ee4145; border-color:#174b45; box-shadow:1px 2px 0 #174b45,2px 3px 0 #174b45; }
+    #startScreen #startButton { position:absolute; left:50%; top:87%; transform:translateX(-50%); width:50%; height:9cqw; margin:0; padding:0; border:3px solid #174b45; border-radius:2.5cqw; background:#ee4145; color:#fffdf1; font-size:clamp(10px,3.3cqw,20px); box-shadow:1px 2px 0 #174b45,2px 3px 0 #174b45,3px 4px 0 #174b45; white-space:nowrap; }
+    #startScreen #startButton:hover:not(:disabled) { transform:translate(-50%,-2px); }
   `;
   document.head.appendChild(style);
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('width','0'); svg.setAttribute('height','0');
-  svg.style.position = 'absolute';
-  svg.innerHTML = '<defs><clipPath id="gum-result-shape" clipPathUnits="objectBoundingBox"><path d="M .07 0 H .93 Q 1 0 1 .08 V .32 Q 1 .42 .96 .48 Q 1 .55 1 .64 V .92 Q 1 1 .93 1 H .07 Q 0 1 0 .92 V .64 Q 0 .55 .04 .48 Q 0 .42 0 .32 V .08 Q 0 0 .07 0 Z"/></clipPath></defs>';
-  document.body.appendChild(svg);
 }
 
-
-
+// V43 — matching stepped result badges, with live text and controls.
+{
+  const panel = document.querySelector('#resultScreen .panel');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('aria-hidden','true');
+  svg.classList.add('result-badge');
+  panel.prepend(svg);
+  const style = document.createElement('style');
+  style.textContent = `
+    #resultScreen .panel { position:relative; isolation:isolate; background:transparent; border:0; box-shadow:none; filter:none; width:min(510px,88vw); padding:20px 22px 22px; overflow:visible; }
+    #resultScreen .panel::before { content:none; }
+    #resultScreen .result-badge { position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:-1; pointer-events:none; filter:drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 3px 0 #174b45); }
+    #resultScreen .eyebrow { color:#4a7567; font-size:clamp(10px,2.5vw,12px); margin:0 0 24px; }
+    #resultScreen h2 { color:#ee4145; font-weight:900; font-size:clamp(30px,7vw,52px); margin:0 0 20px; letter-spacing:-1.5px; }
+    #resultScreen p { color:#174b45; max-width:100%; margin:0 auto 30px; overflow-wrap:anywhere; font-size:clamp(13px,3vw,16px); }
+    #resultScreen #resultButton { background:#ee4145; color:#fffdf1; border:3px solid #174b45; border-radius:13px; box-shadow:1px 1px 0 #174b45,2px 2px 0 #174b45,3px 3px 0 #174b45,4px 4px 0 #174b45; margin:0; padding:13px 24px; font-size:clamp(13px,3.5vw,17px); }
+  `;
+  document.head.appendChild(style);
+  function shapeResult() {
+    const w=panel.clientWidth,h=panel.clientHeight;
+    if(!w||!h) return;
+    const base=panel.getBoundingClientRect();
+    const eyebrow=panel.querySelector('.eyebrow'), button=panel.querySelector('#resultButton');
+    const topEnd=eyebrow.getBoundingClientRect().bottom-base.top+10;
+    const bottomStart=button.getBoundingClientRect().top-base.top-10;
+    const topHalf=Math.min(w/2-28,85);
+    const range=document.createRange(); range.selectNodeContents(eyebrow);
+    const a=Math.max(20,w/2-Math.max(topHalf,range.getBoundingClientRect().width/2+24));
+    const b=Math.max(18,w/2-button.offsetWidth/2-26);
+    const r=12, t=topEnd, u=bottomStart;
+    const d=`M ${a+r} 0 H ${w-a-r} Q ${w-a} 0 ${w-a} ${r} V ${t-r} Q ${w-a} ${t} ${w-a+r} ${t} H ${w-r} Q ${w} ${t} ${w} ${t+r} V ${u-r} Q ${w} ${u} ${w-r} ${u} H ${w-b+r} Q ${w-b} ${u} ${w-b} ${u+r} V ${h-r} Q ${w-b} ${h} ${w-b-r} ${h} H ${b+r} Q ${b} ${h} ${b} ${h-r} V ${u+r} Q ${b} ${u} ${b-r} ${u} H ${r} Q 0 ${u} 0 ${u-r} V ${t+r} Q 0 ${t} ${r} ${t} H ${a-r} Q ${a} ${t} ${a} ${t-r} V ${r} Q ${a} 0 ${a+r} 0 Z`;
+    svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    svg.innerHTML=`<path d="${d}" fill="#d8e2c8" stroke="#174b45" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  new ResizeObserver(shapeResult).observe(panel);
+  const observer = new MutationObserver(shapeResult);
+  for (const el of panel.querySelectorAll(".eyebrow,h2,p,button")) observer.observe(el,{subtree:true,childList:true,characterData:true});
+}
 
