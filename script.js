@@ -4409,7 +4409,7 @@ for (let i = 0; i < 12; i++) {
     map:texture, transparent:true, opacity:.65, depthWrite:false,
     fog:false, toneMapped:false
   }));
-  const size = 1.6 * (85 + cloudRandom()*100);
+  const size = 2.24 * (85 + cloudRandom()*100);
   cloud.scale.set(size,size*(.22+cloudRandom()*.12),1);
   vintageClouds.add(cloud);
   cloudOrbits.push({cloud, angle:i*Math.PI*2/12+cloudRandom()*.3,
@@ -4421,7 +4421,7 @@ for (let i = 0; i < 12; i++) {
 const mountainGroup = new THREE.Group();
 scene.add(mountainGroup);
 function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
-  const profile = [0.10,.18,.35,.25,.53,1,.62,.42,.51,.22,.14,.09];
+  const profile = [0.10,.18,.35,.29,.53,1,.62,.42,.51,.22,.14,.09];
   const summits = [1,.72,.91,.63,1.08,.81];
   const count = profile.length * summits.length;
   const positions=[], colors=[];
@@ -4431,8 +4431,9 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
   for(let i=0;i<=count;i++) {
     const k=i%count, sector=Math.floor(k/profile.length), j=k%profile.length;
     const t=k/count*Math.PI*2+phase;
-    const h=22+amplitude*summits[sector]*profile[j];
-    const snowFraction=.68+.08*Math.sin(k*2.7);
+    const shoulder = (sector % 2 === 0 && j === 8) ? .79 : profile[j];
+    const h=22+amplitude*summits[sector]*shoulder;
+    const snowFraction=.49+.13*Math.sin(k*2.7);
     const ridgeR=radius+25*Math.sin(k*1.7);
     const point=(r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];
     rows.push([point(radius-190,-5),point(radius-105,h*.35),
@@ -4443,7 +4444,7 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
   }
   for(let i=0;i<count;i++) for(let j=0;j<3;j++) {
     const a=rows[i][j], b=rows[i+1][j], c=rows[i][j+1], d=rows[i+1][j+1];
-    const isSnow=snowy && j===2 && Math.min(c[1],d[1])>amplitude*.48;
+    const isSnow=snowy && j===2 && Math.max(c[1],d[1])>amplitude*.48;
     const color=(isSnow?snow:rock).clone();
     const shade=.91+.10*Math.sin(i*2.1+j);
     const c1=color.clone().multiplyScalar(isSnow?1:shade).lerp(mist,haze+(j===0?.13:0));
@@ -4457,8 +4458,8 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
     vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
   })));
 }
-alpineRange(1050,.10,300,'#a9bfae',.32,true);
-alpineRange(850,.17,115,'#78978a',.28,false);
+alpineRange(1050,.10,390,'#a9bfae',.32,true);
+alpineRange(850,.17,150,'#78978a',.28,true);
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
@@ -5338,8 +5339,8 @@ const tunnelRay = new THREE.Raycaster();
 mountainGroup.updateMatrixWorld(true);
 const tunnelMat = color => new THREE.MeshBasicMaterial({color, fog:false, toneMapped:false, side:THREE.DoubleSide});
 const tunnelTrim = tunnelMat('#a9bfae');
-const tunnelIvory = tunnelMat('#e6e4d3');
-const tunnelDark = tunnelMat('#294b45');
+const tunnelIvory = tunnelMat('#fffdf1');
+const tunnelDark = tunnelMat('#174b45');
 const tunnelRoad = tunnelMat('#c8c6b7');
 function tunnelArch(r, spring) {
   const s = new THREE.Shape();
@@ -5367,7 +5368,7 @@ function addMountainTunnel(x,z,dx,dz) {
   tunnelRay.set(new THREE.Vector3(x,18,z),dir);
   const hit = tunnelRay.intersectObjects(mountainGroup.children,false)[0];
   if (!hit) return;
-  const end = hit.point.clone().addScaledVector(dir,-9);
+  const end = hit.point.clone().addScaledVector(dir,-38);
   const g = new THREE.Group();
   g.position.set(end.x,.12,end.z);
   g.rotation.y = Math.atan2(-dx,-dz);
@@ -5376,9 +5377,9 @@ function addMountainTunnel(x,z,dx,dz) {
     const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:16}),material);
     mesh.position.z=zOffset; g.add(mesh);
   }
-  archMesh(tunnelArch(8.4,5),tunnelDark,.15,-2.5);
-  archMesh(tunnelRing(10.8,8.4,5),tunnelTrim,4,-2.4);
-  archMesh(tunnelRing(9.5,8.4,5),tunnelIvory,.45,1.65);
+  archMesh(tunnelArch(9.5,7),tunnelDark,.15,-.1);
+  archMesh(tunnelRing(12,9.5,7),tunnelTrim,2,-1.9);
+  archMesh(tunnelRing(11,9.5,7),tunnelIvory,.45,.2);
   const length = Math.hypot(end.x-x,end.z-z)+3;
   const road = new THREE.Mesh(new THREE.PlaneGeometry(13,length),tunnelRoad);
   road.rotation.x=-Math.PI/2;
