@@ -4342,84 +4342,82 @@ vintageSky.frustumCulled = false;
 vintageSky.renderOrder = -100;
 scene.add(vintageSky);
 
-// V19: sculpted clouds on independent circular paths.
+// V20: soft atmospheric cloud sprites, without solid geometry.
 const vintageClouds = new THREE.Group();
 scene.add(vintageClouds);
 const cloudRandom = rng(38172);
-const cloudGeometry = new THREE.IcosahedronGeometry(1, 2);
-const cloudMaterial = new THREE.MeshStandardMaterial({
-  color: '#fffdf1', roughness: 1, flatShading: true,
-  fog: false, toneMapped: false
-});
 const cloudOrbits = [];
-for (let i = 0; i < 18; i++) {
-  const cloud = new THREE.Group();
-  const size = 0.65 + cloudRandom() * 0.75;
-  const lobes = [
-    [-20, 0, 0, 23, 8, 13], [0, 0, 0, 29, 9, 15],
-    [23, 0, 1, 21, 7, 12], [-12, 7, 0, 17, 13, 13],
-    [7, 12, -1, 19, 17, 15], [25, 5, 0, 13, 10, 10]
-  ];
-  for (const [x,y,z,w,h,d] of lobes) {
-    const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
-    puff.position.set(x, y, z);
-    puff.scale.set(w, h, d);
-    cloud.add(puff);
+for (let i = 0; i < 12; i++) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  for (let j = 0; j < 26; j++) {
+    const x = 85 + cloudRandom() * 342;
+    const y = 96 + (cloudRandom() - .5) * 55;
+    const r = 35 + cloudRandom() * 45;
+    ctx.save(); ctx.translate(x,y); ctx.scale(1.25,.65);
+    const g = ctx.createRadialGradient(0,0,0,0,0,r);
+    g.addColorStop(0,'rgba(255,253,241,0.25)');
+    g.addColorStop(.45,'rgba(255,253,241,0.16)');
+    g.addColorStop(1,'rgba(255,253,241,0)');
+    ctx.fillStyle=g; ctx.fillRect(-r,-r,r*2,r*2); ctx.restore();
   }
-  cloud.scale.setScalar(size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const cloud = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:texture, transparent:true, opacity:.65, depthWrite:false,
+    fog:false, toneMapped:false
+  }));
+  const size = 85 + cloudRandom()*100;
+  cloud.scale.set(size,size*(.22+cloudRandom()*.12),1);
   vintageClouds.add(cloud);
-  cloudOrbits.push({ cloud, angle: i * Math.PI * 2 / 18 + cloudRandom() * .22,
-    radius: 210 + cloudRandom() * 330,
-    altitude: 100 + cloudRandom() * 210,
-    speed: .003 + cloudRandom() * .005 });
+  cloudOrbits.push({cloud, angle:i*Math.PI*2/12+cloudRandom()*.3,
+    radius:330+cloudRandom()*260, altitude:85+cloudRandom()*155,
+    speed:.002+cloudRandom()*.003});
 }
 
-// Two stationary, irregular mountain ranges beyond the city.
+// Continuous alpine ridges: six broad massifs with connected foothills.
 const mountainGroup = new THREE.Group();
 scene.add(mountainGroup);
-const mountainRandom = rng(92741);
-function mountainRing(radius, count, minHeight, maxHeight, colors) {
-  const positions = [], vertexColors = [];
-  const palette = colors.map(c => new THREE.Color(c));
-  const snow = new THREE.Color('#fffdf1');
-  function triangle(a,b,c,color) {
-    positions.push(...a,...b,...c);
-    for(let i=0;i<3;i++) vertexColors.push(color.r,color.g,color.b);
+function alpineRange(radius, phase, amplitude, baseColor, haze) {
+  const count=240, bands=8, positions=[], colors=[];
+  const rock=new THREE.Color(baseColor), snow=new THREE.Color('#fffdf1');
+  const mist=new THREE.Color('#f2e8d2');
+  const peaks=[1,.78,.92,.68,1.05,.83];
+  const vertices=[];
+  for(let i=0;i<=count;i++) {
+    const t=(i%count)*Math.PI*2/count;
+    const sector=((t+phase)/(Math.PI*2)*6+6)%6;
+    const k=Math.floor(sector), u=sector-k;
+    const envelope=Math.pow(Math.sin(Math.PI*u),1.65);
+    const h=32+amplitude*peaks[k]*envelope*(.92+.08*Math.cos(t*17));
+    const row=[];
+    for(let j=0;j<=bands;j++) {
+      const f=j/bands;
+      const r=radius-145*(1-f)+12*Math.sin(t*11+f*4)*(1-f);
+      const y=-4+h*Math.pow(f,1.35);
+      const snowline=.79+.045*Math.sin(t*29)+.025*Math.cos(t*43);
+      const c=rock.clone().multiplyScalar(.94+.09*Math.sin(t*13+f*5));
+      if(h>amplitude*.55) c.lerp(snow,THREE.MathUtils.smoothstep(f,snowline,snowline+.09)*THREE.MathUtils.smoothstep(h,amplitude*.55,amplitude*.72));
+      c.lerp(mist,haze+(1-f)*.17);
+      row.push({p:[Math.cos(t)*r,y,Math.sin(t)*r],c});
+    }
+    vertices.push(row);
   }
-  for(let i=0;i<count;i++) {
-    const angle = (i + mountainRandom() * .45) * Math.PI * 2 / count;
-    const r = radius + (mountainRandom()-.5)*65;
-    const x = Math.cos(angle)*r, z = Math.sin(angle)*r;
-    const h = minHeight + mountainRandom()*(maxHeight-minHeight);
-    const width = radius * Math.PI * 2 / count * (.85 + mountainRandom()*.35);
-    const peak = [x+(mountainRandom()-.5)*width*.35,h,z+(mountainRandom()-.5)*width*.35];
-    const base=[], snowline=[];
-    const sides=9;
-    for(let j=0;j<sides;j++) {
-      const t=j*Math.PI*2/sides;
-      const w=width*(.72+mountainRandom()*.35);
-      const v=[x+Math.cos(t)*w,-8,z+Math.sin(t)*w];
-      base.push(v);
-      const f=.25+mountainRandom()*.19;
-      snowline.push(peak.map((n,k)=>n+(v[k]-n)*f));
-    }
-    for(let j=0;j<sides;j++) {
-      const k=(j+1)%sides;
-      const color=palette[Math.floor(mountainRandom()*palette.length)];
-      triangle(base[j],snowline[j],base[k],color);
-      triangle(base[k],snowline[j],snowline[k],color);
-      triangle(snowline[j],peak,snowline[k],snow.clone().lerp(color,.04+mountainRandom()*.12));
-    }
+  function tri(a,b,c){for(const v of [a,b,c]){positions.push(...v.p);colors.push(v.c.r,v.c.g,v.c.b);}}
+  for(let i=0;i<count;i++) for(let j=0;j<bands;j++) {
+    const a=vertices[i][j],b=vertices[i+1][j],c=vertices[i][j+1],d=vertices[i+1][j+1];
+    tri(a,b,c);tri(b,d,c);
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(vertexColors,3));
-  geo.computeVertexNormals();
-  const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false});
-  mountainGroup.add(new THREE.Mesh(geo,material));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  mountainGroup.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+    vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
+  })));
 }
-mountainRing(760, 28, 180, 330, ['#a9bfae','#b9cbb9','#c6d3bf']);
-mountainRing(590, 24, 105, 235, ['#78978a','#91ad9c','#668a7d','#a2b9a8']);
+alpineRange(1050,.10,235,'#a9bfae',.42);
+alpineRange(850,.10,155,'#78978a',.30);
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
@@ -4450,7 +4448,7 @@ function updateVintageAtmosphere(dt) {
       camera.position.y + orbit.altitude,
       Math.sin(orbit.angle) * orbit.radius
     );
-    orbit.cloud.rotation.y = -orbit.angle + Math.PI / 2;
+    // Sprites face the camera automatically.
   }
 }
 
@@ -5168,7 +5166,7 @@ function v17CreateRoadNetwork() {
       markings.push({
         x,
         y: .105,
-                z,
+        z,
         w: 3.6,
         h: .02,
         d: .16
