@@ -5691,7 +5691,7 @@ for (const side of [-1,1]) {
 }
 
 
-// V39 — Wrigley's Gum Drop start menu only.
+// V40 — Wrigley's Gum Drop start menu only.
 {
   document.title = "Wrigley's Gum Drop";
   const panel = document.querySelector('#startScreen .panel');
@@ -5708,22 +5708,57 @@ for (const side of [-1,1]) {
   const menuStyle = document.createElement('style');
   menuStyle.textContent = `
     #startScreen .panel {
-      background: #fffdf1;
-      border: 3px solid #4a7567;
-      box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567, 4px 4px 0 #4a7567, 5px 5px 0 #4a7567, 6px 6px 0 #4a7567, 7px 7px 0 #4a7567, 8px 8px 0 #4a7567, 9px 9px 0 #4a7567, 10px 10px 0 #4a7567;
-      max-height: calc(100dvh - 36px);
-      overflow-y: auto;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      position: relative;
+      isolation: isolate;
+      overflow: visible;
+      padding: 24px 28px 25px;
+      width: min(490px, 90vw);
+      filter: drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 2px 0 #174b45) drop-shadow(3px 3px 0 #174b45);
     }
+    #startScreen .panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: #d8e2c8;
+      clip-path: path('M 0 0');
+      clip-path: url(#gum-menu-shape);
+    }
+    #startScreen .gum-drop-heading { position: relative; }
     #startScreen .gum-drop-heading { margin: 0 auto 24px; line-height: 0; }
     #startScreen .gum-drop-logo { display: block; width: min(100%, 280px); max-height: 43dvh; object-fit: contain; margin: auto; }
     #startScreen .difficultyTitle { color: #184b45; }
-    #startScreen .difficultyChoice input:not(:checked) + span { background: #d8e2c8; border-color: #4a7567; }
+    #startScreen .difficultyChoice input:not(:checked) + span { background: #fffdf1; border-color: #4a7567; }
     #startScreen .difficultyChoice input:not(:checked) + span strong { color: #184b45; }
     #startScreen .difficultyChoice input:not(:checked) + span small { color: #4a7567; }
     #startScreen .difficultyChoice input:checked + span { background: #ee4145; border-color: #184b45; box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567; }
-    #startScreen #startButton { border-color: #184b45; box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567, 4px 4px 0 #4a7567, 5px 5px 0 #4a7567; }
+    #startScreen #startButton { border-color: #174b45; box-shadow: 1px 1px 0 #174b45, 2px 2px 0 #174b45, 3px 3px 0 #174b45, 4px 4px 0 #174b45, 5px 5px 0 #174b45; }
   `;
   document.head.appendChild(menuStyle);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width','0'); svg.setAttribute('height','0');
+  svg.style.position = 'absolute';
+  svg.innerHTML = '<defs><clipPath id="gum-menu-shape" clipPathUnits="userSpaceOnUse"><path/></clipPath></defs>';
+  document.body.appendChild(svg);
+  const path = svg.querySelector('path');
+  function shapeMenu() {
+    const w=panel.clientWidth, h=panel.clientHeight;
+    if (!w || !h) return;
+    const x=w/2, topHalf=Math.min(w/2-12, logo.clientWidth/2+24);
+    const left=x-topHalf, right=x+topHalf;
+    const y=heading.offsetTop, lh=heading.offsetHeight;
+    const neck=y+lh*.24, mid=y+lh*.61, bottom=y+lh+12;
+    const base=Math.max(bottom+4,panel.querySelector('.difficulty').offsetTop-12);
+    const radius=Math.min(topHalf-10,logo.clientWidth*.42+16);
+    const l=x-radius, r=x+radius;
+    path.setAttribute('d', `M ${left+14} 0 H ${right-14} Q ${right} 0 ${right} 14 V ${neck-12} Q ${right} ${neck} ${r-12} ${neck+8} Q ${r+10} ${mid-25} ${r} ${mid} Q ${r} ${bottom-18} ${x+radius*.55} ${bottom} Q ${x+radius*.48} ${base} ${w-18} ${base} Q ${w} ${base} ${w} ${base+18} V ${h-18} Q ${w} ${h} ${w-18} ${h} H 18 Q 0 ${h} 0 ${h-18} V ${base+18} Q 0 ${base} 18 ${base} Q ${x-radius*.48} ${base} ${x-radius*.55} ${bottom} Q ${l} ${bottom-18} ${l} ${mid} Q ${l-10} ${mid-25} ${l+12} ${neck+8} Q ${left} ${neck} ${left} ${neck-12} V 14 Q ${left} 0 ${left+14} 0 Z`);
+  }
+  new ResizeObserver(shapeMenu).observe(panel);
+  logo.addEventListener('load',shapeMenu);
+  shapeMenu();
 }
 
 
