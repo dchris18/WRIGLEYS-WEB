@@ -5691,5 +5691,41 @@ for (const side of [-1,1]) {
 }
 
 
+// V39 — Wrigley's Gum Drop start menu only.
+{
+  document.title = "Wrigley's Gum Drop";
+  const panel = document.querySelector('#startScreen .panel');
+  panel.querySelectorAll(':scope > .eyebrow, :scope > p, :scope > .small').forEach(el => el.remove());
+  const heading = panel.querySelector('h1');
+  const logo = document.createElement('img');
+  logo.src = './Icons/wrigleys_gum_drop.png';
+  logo.alt = "Wrigley's Gum Drop";
+  logo.className = 'gum-drop-logo';
+  heading.replaceChildren(logo);
+  heading.classList.add('gum-drop-heading');
+  const normal = panel.querySelector('input[value="normal"] + span strong');
+  if (normal) normal.textContent = 'MEDIUM';
+  const menuStyle = document.createElement('style');
+  menuStyle.textContent = `
+    #startScreen .panel {
+      background: #fffdf1;
+      border: 3px solid #4a7567;
+      box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567, 4px 4px 0 #4a7567, 5px 5px 0 #4a7567, 6px 6px 0 #4a7567, 7px 7px 0 #4a7567, 8px 8px 0 #4a7567, 9px 9px 0 #4a7567, 10px 10px 0 #4a7567;
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
+    }
+    #startScreen .gum-drop-heading { margin: 0 auto 24px; line-height: 0; }
+    #startScreen .gum-drop-logo { display: block; width: min(100%, 280px); max-height: 43dvh; object-fit: contain; margin: auto; }
+    #startScreen .difficultyTitle { color: #184b45; }
+    #startScreen .difficultyChoice input:not(:checked) + span { background: #d8e2c8; border-color: #4a7567; }
+    #startScreen .difficultyChoice input:not(:checked) + span strong { color: #184b45; }
+    #startScreen .difficultyChoice input:not(:checked) + span small { color: #4a7567; }
+    #startScreen .difficultyChoice input:checked + span { background: #ee4145; border-color: #184b45; box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567; }
+    #startScreen #startButton { border-color: #184b45; box-shadow: 1px 1px 0 #4a7567, 2px 2px 0 #4a7567, 3px 3px 0 #4a7567, 4px 4px 0 #4a7567, 5px 5px 0 #4a7567; }
+  `;
+  document.head.appendChild(menuStyle);
+}
+
+
 
 
