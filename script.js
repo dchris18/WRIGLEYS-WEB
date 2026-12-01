@@ -1,9 +1,8 @@
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ============================================================
-// GUM SPIT V16
+// GUM SPIT V1
 // DENSE CITY + PROGRESSIVE BUILDING HEIGHTS
 // WRIGLEY'S COLORS + VINTAGE ADVERTISEMENTS
 // ============================================================
@@ -23,11 +22,11 @@ const ease = t => {
 
 const scene = new THREE.Scene();
 
-scene.background = new THREE.Color('#91c3bf');
-scene.fog = new THREE.Fog('#91c3bf', 115, 245);
+scene.background = new THREE.Color('#f2e8d2');
+scene.fog = new THREE.Fog('#f2e8d2', 115, 245);
 
 const camera = new THREE.PerspectiveCamera(
-  74, innerWidth / innerHeight, .04, 1000
+  74, innerWidth / innerHeight, .04, 1800
 );
 
 camera.rotation.order = 'YXZ';
@@ -49,12 +48,12 @@ $('game').prepend(renderer.domElement);
 
 scene.add(
   new THREE.HemisphereLight(
-    0xfff4d8, 0x5c8d83, 2.2
+    0xfff8e8, 0x9ca88b, 2.2
   )
 );
 
 const sun = new THREE.DirectionalLight(
-  0xffe2b8, 3
+  0xffefd5, 3
 );
 
 sun.position.set(-45, 85, -30);
@@ -87,9 +86,9 @@ const mat = (color, roughness = .9) =>
   });
 
 const M = {
-  grass: mat('#95c977'),
-  grass2: mat('#a8d67f'),
-  road: mat('#777b80'),
+  grass: mat('#b3cea5'),
+  grass2: mat('#b3cea5'),
+  road: mat('#a6a395'),
   walk: mat('#dedbca'),
   curb: mat('#b7b9a9'),
   line: mat('#eee6d5'),
@@ -107,7 +106,7 @@ const M = {
   lavender: mat('#afa2bd'),
   brown: mat('#98725d'),
   dark: mat('#30454b'),
-  glass: mat('#6ca8b2', .35),
+  glass: mat('#829f91', .35),
   lit: mat('#f5d99e'),
   leaf: mat('#5c9b63'),
   leaf2: mat('#85b96d'),
@@ -4311,6 +4310,85 @@ $('resultButton').addEventListener(
 // MAIN ANIMATION LOOP
 // ============================================================
 
+// ============================================================
+// V18: VINTAGE WRIGLEY'S ATMOSPHERE
+// ============================================================
+const vintageSky = new THREE.Mesh(
+  new THREE.SphereGeometry(900, 32, 20),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      upper: { value: new THREE.Color('#c1d4bc') },
+      horizon: { value: new THREE.Color('#f2e8d2') }
+    },
+    vertexShader: `varying vec3 vDirection;
+      void main() {
+        vDirection = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `uniform vec3 upper;
+      uniform vec3 horizon;
+      varying vec3 vDirection;
+      void main() {
+        float h = smoothstep(0.0, 0.65, normalize(vDirection).y);
+        gl_FragColor = vec4(mix(horizon, upper, h), 1.0);
+        #include <colorspace_fragment>
+      }`
+  })
+);
+vintageSky.frustumCulled = false;
+vintageSky.renderOrder = -100;
+scene.add(vintageSky);
+
+const vintageClouds = new THREE.Group();
+scene.add(vintageClouds);
+const cloudMaterial = new THREE.MeshBasicMaterial({
+  color: '#fffdf1', toneMapped: false, fog: false
+});
+const cloudGeometry = new THREE.SphereGeometry(1, 12, 8);
+const cloudRandom = rng(38172);
+for (let i = 0; i < 10; i++) {
+  const cloud = new THREE.Group();
+  const angle = i * Math.PI * 2 / 10;
+  const radius = 290 + cloudRandom() * 140;
+  cloud.position.set(Math.cos(angle) * radius, 110 + cloudRandom() * 65, Math.sin(angle) * radius);
+  for (let j = 0; j < 5; j++) {
+    const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
+    puff.position.set((j - 2) * 13, Math.sin(j * Math.PI / 4) * 5, (cloudRandom() - .5) * 7);
+    puff.scale.set(15 + cloudRandom() * 5, 5 + Math.sin(j * Math.PI / 4) * 5, 9);
+    cloud.add(puff);
+  }
+  vintageClouds.add(cloud);
+}
+
+// Static, very faint print grain; affects the 3D canvas only.
+const grainCanvas = document.createElement('canvas');
+grainCanvas.width = grainCanvas.height = 128;
+const grainContext = grainCanvas.getContext('2d');
+const grainPixels = grainContext.createImageData(128, 128);
+for (let i = 0; i < grainPixels.data.length; i += 4) {
+  const shade = cloudRandom() < .5 ? 0 : 255;
+  grainPixels.data[i] = grainPixels.data[i + 1] = grainPixels.data[i + 2] = shade;
+  grainPixels.data[i + 3] = Math.floor(cloudRandom() * 100);
+}
+grainContext.putImageData(grainPixels, 0, 0);
+const grainOverlay = document.createElement('div');
+Object.assign(grainOverlay.style, {
+  position: 'absolute', inset: '0', pointerEvents: 'none',
+  zIndex: '1', opacity: '0.045',
+  backgroundImage: `url(${grainCanvas.toDataURL()})`,
+  backgroundRepeat: 'repeat'
+});
+$('game').appendChild(grainOverlay);
+
+function updateVintageAtmosphere(dt) {
+  vintageSky.position.copy(camera.position);
+  vintageClouds.position.y = camera.position.y * .8;
+  vintageClouds.rotation.y += dt * .0015;
+}
+
 const clock = new THREE.Clock();
 
 function animate() {
@@ -4322,6 +4400,7 @@ function animate() {
   );
 
   updateIntro(dt);
+  updateVintageAtmosphere(dt);
   updateSwivel(dt);
   updateCharge(dt);
   updateGuide();
@@ -4476,7 +4555,7 @@ const v17RoofMaterials = v17Palette.map(color =>
 
 const v17WindowMaterial =
   new THREE.MeshStandardMaterial({
-    color: '#779c9b',
+    color: '#829f91',
     roughness: .8
   });
 
@@ -5092,7 +5171,7 @@ function v17UpdateAtmosphere(level) {
   // The far clipping plane stays beyond the visible skyline.
 
   scene.fog = new THREE.Fog(
-    '#91c3bf',
+    '#f2e8d2',
     150 + elevation * .25,
     490 + elevation * .7
   );
