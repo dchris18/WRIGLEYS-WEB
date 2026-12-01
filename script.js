@@ -4368,46 +4368,46 @@ for (let i = 0; i < 12; i++) {
     map:texture, transparent:true, opacity:.65, depthWrite:false,
     fog:false, toneMapped:false
   }));
-  const size = 85 + cloudRandom()*100;
+  const size = 1.6 * (85 + cloudRandom()*100);
   cloud.scale.set(size,size*(.22+cloudRandom()*.12),1);
   vintageClouds.add(cloud);
   cloudOrbits.push({cloud, angle:i*Math.PI*2/12+cloudRandom()*.3,
     radius:330+cloudRandom()*260, altitude:85+cloudRandom()*155,
-    speed:.002+cloudRandom()*.003});
+    speed:.004+cloudRandom()*.006});
 }
 
-// Continuous alpine ridges: six broad massifs with connected foothills.
+// V21: connected angular alpine ridges with crisp snowcaps.
 const mountainGroup = new THREE.Group();
 scene.add(mountainGroup);
-function alpineRange(radius, phase, amplitude, baseColor, haze) {
-  const count=240, bands=8, positions=[], colors=[];
+function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
+  const profile = [0.10,.18,.35,.25,.53,1,.62,.42,.51,.22,.14,.09];
+  const summits = [1,.72,.91,.63,1.08,.81];
+  const count = profile.length * summits.length;
+  const positions=[], colors=[];
   const rock=new THREE.Color(baseColor), snow=new THREE.Color('#fffdf1');
   const mist=new THREE.Color('#f2e8d2');
-  const peaks=[1,.78,.92,.68,1.05,.83];
-  const vertices=[];
+  const rows=[];
   for(let i=0;i<=count;i++) {
-    const t=(i%count)*Math.PI*2/count;
-    const sector=((t+phase)/(Math.PI*2)*6+6)%6;
-    const k=Math.floor(sector), u=sector-k;
-    const envelope=Math.pow(Math.sin(Math.PI*u),1.65);
-    const h=32+amplitude*peaks[k]*envelope*(.92+.08*Math.cos(t*17));
-    const row=[];
-    for(let j=0;j<=bands;j++) {
-      const f=j/bands;
-      const r=radius-145*(1-f)+12*Math.sin(t*11+f*4)*(1-f);
-      const y=-4+h*Math.pow(f,1.35);
-      const snowline=.79+.045*Math.sin(t*29)+.025*Math.cos(t*43);
-      const c=rock.clone().multiplyScalar(.94+.09*Math.sin(t*13+f*5));
-      if(h>amplitude*.55) c.lerp(snow,THREE.MathUtils.smoothstep(f,snowline,snowline+.09)*THREE.MathUtils.smoothstep(h,amplitude*.55,amplitude*.72));
-      c.lerp(mist,haze+(1-f)*.17);
-      row.push({p:[Math.cos(t)*r,y,Math.sin(t)*r],c});
-    }
-    vertices.push(row);
+    const k=i%count, sector=Math.floor(k/profile.length), j=k%profile.length;
+    const t=k/count*Math.PI*2+phase;
+    const h=22+amplitude*summits[sector]*profile[j];
+    const snowFraction=.68+.08*Math.sin(k*2.7);
+    const ridgeR=radius+25*Math.sin(k*1.7);
+    const point=(r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+    rows.push([point(radius-190,-5),point(radius-105,h*.35),
+      point(ridgeR-35,h*snowFraction),point(ridgeR,h)]);
   }
-  function tri(a,b,c){for(const v of [a,b,c]){positions.push(...v.p);colors.push(v.c.r,v.c.g,v.c.b);}}
-  for(let i=0;i<count;i++) for(let j=0;j<bands;j++) {
-    const a=vertices[i][j],b=vertices[i+1][j],c=vertices[i][j+1],d=vertices[i+1][j+1];
-    tri(a,b,c);tri(b,d,c);
+  function tri(a,b,c,color){
+    for(const v of [a,b,c]){positions.push(...v);colors.push(color.r,color.g,color.b);}
+  }
+  for(let i=0;i<count;i++) for(let j=0;j<3;j++) {
+    const a=rows[i][j], b=rows[i+1][j], c=rows[i][j+1], d=rows[i+1][j+1];
+    const isSnow=snowy && j===2 && Math.min(c[1],d[1])>amplitude*.48;
+    const color=(isSnow?snow:rock).clone();
+    const shade=.91+.10*Math.sin(i*2.1+j);
+    const c1=color.clone().multiplyScalar(isSnow?1:shade).lerp(mist,haze+(j===0?.13:0));
+    const c2=color.clone().multiplyScalar(isSnow?.98:shade*.90).lerp(mist,haze+(j===0?.13:0));
+    tri(a,b,c,c1);tri(b,d,c,c2);
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -4416,8 +4416,8 @@ function alpineRange(radius, phase, amplitude, baseColor, haze) {
     vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
   })));
 }
-alpineRange(1050,.10,235,'#a9bfae',.42);
-alpineRange(850,.10,155,'#78978a',.30);
+alpineRange(1050,.10,300,'#a9bfae',.32,true);
+alpineRange(850,.17,115,'#78978a',.28,false);
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
