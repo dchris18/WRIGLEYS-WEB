@@ -5691,90 +5691,51 @@ for (const side of [-1,1]) {
 }
 
 
-// V42 — custom Gum Drop title badge, based on approved mockup.
-{
-  document.title = "Wrigley's Gum Drop";
-  const panel = document.querySelector('#startScreen .panel');
-  panel.querySelectorAll(':scope > .eyebrow, :scope > p, :scope > .small').forEach(el => el.remove());
-  const heading = panel.querySelector('h1');
-  heading.className = 'gum-drop-heading';
-  heading.setAttribute('aria-label', "Wrigley's Gum Drop");
-  heading.replaceChildren();
-  for (const part of ['brand','round']) {
-    const logo = document.createElement('img');
-    logo.src = './Icons/wrigleys_gum_drop.png';
-    logo.alt = ''; logo.className = 'gum-logo-' + part;
-    logo.draggable = false; heading.appendChild(logo);
-  }
-  const normal = panel.querySelector('input[value="normal"] + span strong');
-  if (normal) normal.textContent = 'MEDIUM';
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 1000 1160');
-  svg.setAttribute('aria-hidden','true');
-  svg.classList.add('gum-badge');
-  const outline = 'M 125 20 H 875 Q 925 20 925 70 V 205 Q 925 250 875 250 H 790 Q 765 250 780 276 C 970 480 880 645 770 735 Q 746 760 785 760 H 940 Q 985 760 985 805 V 1020 Q 985 1065 940 1065 H 805 Q 780 1065 780 1090 V 1100 Q 780 1140 735 1140 H 265 Q 220 1140 220 1100 V 1090 Q 220 1065 195 1065 H 60 Q 15 1065 15 1020 V 805 Q 15 760 60 760 H 215 Q 254 760 230 735 C 120 645 30 480 220 276 Q 235 250 210 250 H 125 Q 75 250 75 205 V 70 Q 75 20 125 20 Z';
-  svg.innerHTML = `<path d="${outline}" fill="#d8e2c8" stroke="#174b45" stroke-width="12" stroke-linejoin="round"/>`;
-  panel.prepend(svg);
-  const style = document.createElement('style');
-  style.textContent = `
-    #startScreen .panel { position:relative; isolation:isolate; background:transparent; border:0; box-shadow:none; padding:0; width:min(620px, 92vw, 78dvh); aspect-ratio:1000 / 1160; overflow:visible; container-type:inline-size; }
-    #startScreen .gum-badge { position:absolute; inset:0; width:100%; height:100%; z-index:-1; overflow:visible; filter:drop-shadow(2px 3px 0 #174b45) drop-shadow(2px 3px 0 #174b45); pointer-events:none; }
-    #startScreen .gum-drop-heading { position:absolute; inset:0; margin:0; line-height:0; pointer-events:none; }
-    #startScreen .gum-drop-heading img { position:absolute; display:block; height:auto; max-width:none; left:50%; transform:translateX(-50%); }
-    #startScreen .gum-logo-brand { width:80%; top:3%; clip-path:inset(0 0 75% 0); }
-    #startScreen .gum-logo-round { width:72%; top:2%; clip-path:inset(25% 0 0 0); }
-    #startScreen .difficulty { position:absolute; top:67%; left:7%; width:86%; max-width:none; margin:0; }
-    #startScreen .difficultyTitle { color:#174b45; font-size:clamp(9px,2.7cqw,17px); letter-spacing:.15em; margin-bottom:3cqw; }
-    #startScreen .difficultyChoices { gap:2cqw; }
-    #startScreen .difficultyChoice span { min-height:0; height:10.5cqw; padding:1cqw .4cqw; gap:.6cqw; border:2px solid #174b45; border-radius:2.4cqw; }
-    #startScreen .difficultyChoice strong { font-size:clamp(9px,2.6cqw,16px); }
-    #startScreen .difficultyChoice small { font-size:clamp(7px,1.95cqw,12px); }
-    #startScreen .difficultyChoice input:not(:checked) + span { background:#fffdf1; border-color:#174b45; }
-    #startScreen .difficultyChoice input:not(:checked) + span strong { color:#184b45; }
-    #startScreen .difficultyChoice input:not(:checked) + span small { color:#4a7567; }
-    #startScreen .difficultyChoice input:checked + span { background:#ee4145; border-color:#174b45; box-shadow:1px 2px 0 #174b45,2px 3px 0 #174b45; }
-    #startScreen #startButton { position:absolute; left:50%; top:87%; transform:translateX(-50%); width:50%; height:9cqw; margin:0; padding:0; border:3px solid #174b45; border-radius:2.5cqw; background:#ee4145; color:#fffdf1; font-size:clamp(10px,3.3cqw,20px); box-shadow:1px 2px 0 #174b45,2px 3px 0 #174b45,3px 4px 0 #174b45; white-space:nowrap; }
-    #startScreen #startButton:hover:not(:disabled) { transform:translate(-50%,-2px); }
-  `;
-  document.head.appendChild(style);
-}
 
-// V43 — matching stepped result badges, with live text and controls.
+// V44: reference-matched menu geometry; gameplay remains unchanged.
 {
-  const panel = document.querySelector('#resultScreen .panel');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('aria-hidden','true');
-  svg.classList.add('result-badge');
-  panel.prepend(svg);
-  const style = document.createElement('style');
-  style.textContent = `
-    #resultScreen .panel { position:relative; isolation:isolate; background:transparent; border:0; box-shadow:none; filter:none; width:min(510px,88vw); padding:20px 22px 22px; overflow:visible; }
-    #resultScreen .panel::before { content:none; }
-    #resultScreen .result-badge { position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:-1; pointer-events:none; filter:drop-shadow(2px 2px 0 #174b45) drop-shadow(2px 3px 0 #174b45); }
-    #resultScreen .eyebrow { color:#4a7567; font-size:clamp(10px,2.5vw,12px); margin:0 0 24px; }
-    #resultScreen h2 { color:#ee4145; font-weight:900; font-size:clamp(30px,7vw,52px); margin:0 0 20px; letter-spacing:-1.5px; }
-    #resultScreen p { color:#174b45; max-width:100%; margin:0 auto 30px; overflow-wrap:anywhere; font-size:clamp(13px,3vw,16px); }
-    #resultScreen #resultButton { background:#ee4145; color:#fffdf1; border:3px solid #174b45; border-radius:13px; box-shadow:1px 1px 0 #174b45,2px 2px 0 #174b45,3px 3px 0 #174b45,4px 4px 0 #174b45; margin:0; padding:13px 24px; font-size:clamp(13px,3.5vw,17px); }
-  `;
-  document.head.appendChild(style);
-  function shapeResult() {
-    const w=panel.clientWidth,h=panel.clientHeight;
-    if(!w||!h) return;
-    const base=panel.getBoundingClientRect();
-    const eyebrow=panel.querySelector('.eyebrow'), button=panel.querySelector('#resultButton');
-    const topEnd=eyebrow.getBoundingClientRect().bottom-base.top+10;
-    const bottomStart=button.getBoundingClientRect().top-base.top-10;
-    const topHalf=Math.min(w/2-28,85);
-    const range=document.createRange(); range.selectNodeContents(eyebrow);
-    const a=Math.max(20,w/2-Math.max(topHalf,range.getBoundingClientRect().width/2+24));
-    const b=Math.max(18,w/2-button.offsetWidth/2-26);
-    const r=12, t=topEnd, u=bottomStart;
-    const d=`M ${a+r} 0 H ${w-a-r} Q ${w-a} 0 ${w-a} ${r} V ${t-r} Q ${w-a} ${t} ${w-a+r} ${t} H ${w-r} Q ${w} ${t} ${w} ${t+r} V ${u-r} Q ${w} ${u} ${w-r} ${u} H ${w-b+r} Q ${w-b} ${u} ${w-b} ${u+r} V ${h-r} Q ${w-b} ${h} ${w-b-r} ${h} H ${b+r} Q ${b} ${h} ${b} ${h-r} V ${u+r} Q ${b} ${u} ${b-r} ${u} H ${r} Q 0 ${u} 0 ${u-r} V ${t+r} Q 0 ${t} ${r} ${t} H ${a-r} Q ${a} ${t} ${a} ${t-r} V ${r} Q ${a} 0 ${a+r} 0 Z`;
-    svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-    svg.innerHTML=`<path d="${d}" fill="#d8e2c8" stroke="#174b45" stroke-width="3" stroke-linejoin="round"/>`;
-  }
-  new ResizeObserver(shapeResult).observe(panel);
-  const observer = new MutationObserver(shapeResult);
-  for (const el of panel.querySelectorAll(".eyebrow,h2,p,button")) observer.observe(el,{subtree:true,childList:true,characterData:true});
+ const ns='http://www.w3.org/2000/svg';
+ const start=document.querySelector('#startScreen .panel');
+ const result=document.querySelector('#resultScreen .panel');
+ function badge(panel,view,d){
+   const svg=document.createElementNS(ns,'svg'); svg.setAttribute('viewBox',view); svg.setAttribute('aria-hidden','true'); svg.classList.add('menu44badge');
+   svg.innerHTML=`<path d="${d}" fill="#174b45" stroke="#174b45" stroke-width="12" transform="translate(4 9)"/><path d="${d}" fill="#d8e2c8" stroke="#174b45" stroke-width="9" stroke-linejoin="round"/>`; panel.prepend(svg); return svg;
+ }
+ document.title="Wrigley's Gum Drop";
+ start.querySelectorAll(':scope > .eyebrow, :scope > p, :scope > .small').forEach(e=>e.remove());
+ const heading=start.querySelector('h1'); heading.replaceChildren(); heading.setAttribute('aria-label',"Wrigley's Gum Drop");
+ const logo=document.createElementNS(ns,'svg'); logo.setAttribute('viewBox','0 0 900 1080'); logo.classList.add('menu44logo'); heading.append(logo);
+ // Crop the two parts of the existing logo independently, without distorting either.
+ const img=new Image(); img.onload=()=>{
+   let boxes=[[0,0,img.width,Math.round(img.height*.245)],[0,Math.round(img.height*.245),img.width,img.height]];
+   try { const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const a=ctx.getImageData(0,0,c.width,c.height).data; const rows=[];for(let y=0;y<c.height;y++){let n=0;for(let x=0;x<c.width;x++)if(a[(y*c.width+x)*4+3]>100)n++;rows.push(n);} let cut=Math.round(c.height*.245);for(let y=Math.round(c.height*.18);y<c.height*.34;y++)if(rows[y]<rows[cut])cut=y;boxes=[[0,0,c.width,cut],[0,cut,c.width,c.height]].map(([x0,y0,x1,y1])=>{let l=x1,t=y1,r=0,b=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(a[(y*c.width+x)*4+3]>30){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);}return r>l?[l,t,r,b]:[x0,y0,x1,y1];}); }catch(e){}
+   [[100,48,700,140],[205,215,490,460]].forEach(([x,y,w,h],i)=>{const [l,t,r,b]=boxes[i];const v=document.createElementNS(ns,'svg');v.setAttribute('x',x);v.setAttribute('y',y);v.setAttribute('width',w);v.setAttribute('height',h);v.setAttribute('viewBox',`${l} ${t} ${r-l} ${b-t}`);v.setAttribute('overflow','hidden');const el=document.createElementNS(ns,'image');el.setAttribute('href',img.src);el.setAttribute('width',img.width);el.setAttribute('height',img.height);v.append(el);logo.append(v);});
+ }; img.src='./Icons/wrigleys_gum_drop.png';
+ const normal=start.querySelector('input[value="normal"] + span strong');if(normal)normal.textContent='MEDIUM';
+ badge(start,'0 0 900 1080','M 100 12 H 800 Q 850 12 850 62 V 175 Q 850 215 810 225 L 735 235 Q 700 240 725 275 C 875 465 780 615 680 685 Q 655 710 700 710 H 850 Q 890 710 890 750 V 955 Q 890 995 850 995 H 730 Q 700 995 700 1025 Q 700 1060 660 1060 H 240 Q 200 1060 200 1025 Q 200 995 170 995 H 50 Q 10 995 10 955 V 750 Q 10 710 50 710 H 200 Q 245 710 220 685 C 120 615 25 465 175 275 Q 200 240 165 235 L 90 225 Q 50 215 50 175 V 62 Q 50 12 100 12 Z');
+ badge(result,'0 0 700 520','M 190 12 H 510 Q 550 12 550 52 V 62 Q 550 78 570 78 H 630 Q 690 78 690 138 V 245 Q 690 285 655 302 Q 650 305 650 320 V 370 Q 650 410 605 410 H 575 Q 550 410 550 435 V 465 Q 550 500 510 500 H 190 Q 150 500 150 465 V 435 Q 150 410 125 410 H 95 Q 50 410 50 370 V 320 Q 50 305 45 302 Q 10 285 10 245 V 138 Q 10 78 70 78 H 130 Q 150 78 150 62 V 52 Q 150 12 190 12 Z');
+ const style=document.createElement('style');style.textContent=`
+ #startScreen .panel,#resultScreen .panel{position:relative;isolation:isolate;background:transparent;border:0;box-shadow:none;padding:0;overflow:visible;container-type:inline-size;filter:none;}
+ #startScreen .panel{width:min(580px,92vw,76dvh);aspect-ratio:900/1080;}
+ #resultScreen .panel{width:min(570px,92vw,115dvh);aspect-ratio:700/520;}
+ #startScreen .panel::before,#resultScreen .panel::before{content:none;}
+ .menu44badge,.menu44logo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;}
+ .menu44badge{z-index:-1;}
+ #startScreen h1{position:absolute;inset:0;margin:0;line-height:0;pointer-events:none;}
+ #startScreen .difficulty{position:absolute;top:67.5%;left:6%;width:88%;max-width:none;margin:0;}
+ #startScreen .difficultyTitle{color:#174b45;font-size:2.7cqw;letter-spacing:.15em;margin-bottom:3.1cqw;}
+ #startScreen .difficultyChoices{gap:2.1cqw;}
+ #startScreen .difficultyChoice span{min-height:0;height:10cqw;padding:1cqw .3cqw;gap:.6cqw;border:2px solid #174b45;border-radius:2.5cqw;}
+ #startScreen .difficultyChoice strong{font-size:2.65cqw;} #startScreen .difficultyChoice small{font-size:2cqw;}
+ #startScreen .difficultyChoice input:not(:checked)+span{background:#fffdf1;border-color:#174b45;} #startScreen .difficultyChoice input:not(:checked)+span strong{color:#184b45;} #startScreen .difficultyChoice input:not(:checked)+span small{color:#4a7567;}
+ #startScreen .difficultyChoice input:checked+span{background:#ee4145;border-color:#174b45;box-shadow:2px 3px 0 #174b45;}
+ #startScreen #startButton,#resultScreen #resultButton{position:absolute;left:50%;transform:translateX(-50%);margin:0;padding:0;background:#ee4145;color:#fffdf1;border:3px solid #174b45;border-radius:2.8cqw;box-shadow:1px 1px 0 #174b45,2px 2px 0 #174b45,3px 4px 0 #174b45;white-space:nowrap;}
+ #startScreen #startButton{top:86%;width:52%;height:10cqw;font-size:3.4cqw;}
+ #resultScreen .eyebrow{position:absolute;top:7%;left:20%;width:60%;margin:0;color:#174b45;font-size:3.5cqw;letter-spacing:.14em;}
+ #resultScreen h2{position:absolute;top:22%;left:5%;width:90%;margin:0;color:#ee4145;font-size:12cqw;line-height:1;letter-spacing:-.045em;font-weight:900;white-space:nowrap;}
+ #resultScreen p{position:absolute;top:48%;left:9%;width:82%;margin:0;color:#174b45;font-size:3.8cqw;line-height:1.25;font-weight:800;}
+ #resultScreen #resultButton{top:75%;width:49%;height:12cqw;font-size:4.4cqw;}
+ #startScreen #startButton:hover:not(:disabled),#resultScreen #resultButton:hover:not(:disabled){transform:translate(-50%,-2px);}
+ `;document.head.append(style);
 }
 
