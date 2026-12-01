@@ -809,7 +809,7 @@ function sign(parent, t, w, x, y, z) {
 // TREES AND STREET DECORATIONS
 // ============================================================
 
-// V32: shared, faceted botanical models. Randomness is isolated from city generation.
+// V33: foliage families refined to match the preferred references.
 const botanicalMaterials = ['#174b45','#4a7567','#668a70','#8ea987','#b3cea5']
   .map(c => new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
 const botanicalBark = new THREE.MeshStandardMaterial({color:'#786b50',roughness:1,flatShading:true});
@@ -820,6 +820,18 @@ const botanicalGeo = {
   cone: new THREE.CylinderGeometry(.035,1,1,7,1),
   tier: new THREE.CylinderGeometry(.44,1,1,7,1),
   trunk: new THREE.CylinderGeometry(.72,1,1,7,1)
+};
+const TREE_STYLE = {
+  CHRISTMAS: 0,
+  ROUND: 2,
+  SPREADING: 3,
+  EVERGREEN: 4
+};
+const SHRUB_STYLE = {
+  FACETED: 0,
+  HEDGE: 1,
+  UPRIGHT: 2,
+  MOUND: 3
 };
 const botanicalSites = [];
 function botanicalRandom(x,z,salt=0) {
@@ -836,60 +848,79 @@ function botanicalBranch(g,a,b,r) {
   const m=botanicalPart(g,botanicalGeo.trunk,botanicalBark,mid.x,mid.y,mid.z,r,delta.length(),r);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
 }
+function pickTreeStyle(r,family='mixed') {
+  if (family === 'evergreen') {
+    return r() < .45 ? TREE_STYLE.CHRISTMAS : TREE_STYLE.EVERGREEN;
+  }
+  if (family === 'park') {
+    return r() < .58 ? TREE_STYLE.ROUND : TREE_STYLE.SPREADING;
+  }
+  return pick([
+    TREE_STYLE.CHRISTMAS,
+    TREE_STYLE.ROUND,
+    TREE_STYLE.SPREADING,
+    TREE_STYLE.EVERGREEN
+  ]);
+}
+function pickShrubStyle(r,family='mixed') {
+  if (family === 'lush') {
+    return r() < .5 ? SHRUB_STYLE.MOUND : SHRUB_STYLE.FACETED;
+  }
+  if (family === 'planter') {
+    return r() < .5 ? SHRUB_STYLE.FACETED : SHRUB_STYLE.UPRIGHT;
+  }
+  return Math.floor(r() * 4);
+}
 function botanicalTree(g,r,style) {
   const p=botanicalMaterials, q=botanicalGeo;
   const shade=1+Math.floor(r()*3), light=Math.min(4,shade+1), dark=Math.max(0,shade-1);
   const turn=r()*Math.PI*2;
   const leaf=(geo,c,x,y,z,sx,sy,sz,rot=turn)=>botanicalPart(g,geo,p[c],x,y,z,sx,sy,sz,rot);
   const trunk=(h,w=.16)=>botanicalPart(g,q.trunk,botanicalBark,0,h/2,0,w,h,w);
-  if(style===0) { // Layered evergreen, with a strong triangular silhouette.
-    trunk(3.0,.18);
-    leaf(q.tier,dark,0,1.78,0,1.25,1.45,1.25);
-    leaf(q.tier,shade,0,2.65,0,.98,1.36,.98,turn+.22);
-    leaf(q.cone,light,0,3.52,0,.73,1.45,.73,turn+.12);
-  } else if(style===1) { // Upright faceted poplar.
-    trunk(1.95,.16);
-    leaf(q.ico,shade,0,2.56,0,.93,1.77,.89);
-    leaf(q.ico,light,-.15,3.35,.1,.64,.97,.64,turn+.4);
-  } else if(style===2) { // Broad, single-crown deciduous tree.
-    trunk(2.0,.20);
-    leaf(q.round,shade,0,2.89,0,1.46,1.37,1.28);
-    leaf(q.ico,light,-.55,3.12,.16,.78,.83,.76,turn+.35);
-  } else if(style===3) { // Forked, spreading shade tree.
-    trunk(1.72,.20);
-    botanicalBranch(g,[0,1.18,0],[-.93,2.5,.02],.125);
-    botanicalBranch(g,[0,1.26,0],[.91,2.63,.10],.13);
-    leaf(q.ico,shade,-.91,2.77,.03,1.0,.91,.91);
-    leaf(q.round,light,.12,3.24,0,1.21,1.06,1.04);
-    leaf(q.ico,dark,1.03,2.83,.10,.91,.83,.88,turn+.4);
-  } else if(style===4) { // Geometric, tiered street tree.
-    trunk(2.1,.18);
-    leaf(q.box,dark,0,2.08,0,1.95,1.13,1.77,turn);
-    leaf(q.box,shade,.27,2.87,-.06,1.55,1.21,1.48,turn+.10);
-    leaf(q.box,light,-.20,3.37,.06,1.14,1.03,1.12,turn-.12);
-  } else { // Rounded, layered topiary.
-    trunk(1.85,.17);
-    leaf(q.round,dark,0,1.79,0,1.10,.68,1.02);
-    leaf(q.round,shade,0,2.55,0,.87,.66,.83,turn+.3);
-    leaf(q.round,light,0,3.23,0,.60,.61,.57);
+  if(style===TREE_STYLE.CHRISTMAS) {
+    trunk(3.05,.18);
+    leaf(q.tier,dark,0,1.72,0,1.28,1.36,1.28);
+    leaf(q.tier,shade,0,2.52,0,1.02,1.24,1.02,turn+.18);
+    leaf(q.cone,light,0,3.34,0,.76,1.32,.76,turn+.10);
+  } else if(style===TREE_STYLE.ROUND) {
+    trunk(2.12,.19);
+    leaf(q.round,shade,0,2.74,0,1.55,1.30,1.34);
+    leaf(q.ico,light,-.62,2.96,.14,.82,.78,.77,turn+.32);
+    leaf(q.ico,dark,.72,2.78,-.08,.72,.70,.68,turn-.22);
+  } else if(style===TREE_STYLE.SPREADING) {
+    trunk(1.85,.20);
+    botanicalBranch(g,[0,1.18,0],[-1.02,2.56,.08],.12);
+    botanicalBranch(g,[0,1.24,0],[1.00,2.74,.02],.125);
+    leaf(q.ico,shade,-1.00,2.88,.04,1.02,.90,.92);
+    leaf(q.round,light,.02,3.16,0,1.28,1.02,1.06);
+    leaf(q.ico,dark,1.07,2.86,.06,.96,.82,.88,turn+.25);
+  } else {
+    trunk(2.35,.18);
+    leaf(q.box,dark,0,2.08,0,1.75,1.02,1.58,turn);
+    leaf(q.box,shade,.18,2.78,-.03,1.32,1.02,1.24,turn+.10);
+    leaf(q.box,light,-.10,3.34,.04,.96,.86,.92,turn-.12);
   }
 }
 function botanicalShrub(g,r,style) {
   const q=botanicalGeo,p=botanicalMaterials;
   const c=1+Math.floor(r()*3),angle=r()*Math.PI*2;
   const leaf=(geo,color,x,y,z,sx,sy,sz,rot=angle)=>botanicalPart(g,geo,p[color],x,y,z,sx,sy,sz,rot);
-  if(style===0) { // Two overlapping faceted shrub forms.
-    leaf(q.ico,c,0,.64,0,.87,.81,.73);
-    leaf(q.ico,Math.max(0,c-1),.65,.35,.16,.53,.48,.48,angle+.4);
-  } else if(style===1) { // Clipped, angular hedge.
-    leaf(q.box,c,0,.37,0,1.40,.74,.91,angle);
-    leaf(q.box,Math.min(4,c+1),-.19,.79,.02,.92,.36,.68,angle);
-  } else if(style===2) { // Small upright evergreen shrubs.
-    leaf(q.round,c,-.31,.59,0,.47,.79,.49);
-    leaf(q.ico,Math.min(4,c+1),.35,.42,.12,.39,.57,.40);
-  } else { // Rounded, low mound.
-    leaf(q.round,c,0,.47,0,.93,.59,.75);
-    leaf(q.ico,Math.max(0,c-1),-.61,.30,.09,.48,.41,.45);
+  if(style===SHRUB_STYLE.FACETED) {
+    leaf(q.ico,c,0,.54,0,1.02,.78,.86);
+    leaf(q.ico,Math.max(0,c-1),-.52,.42,.10,.58,.52,.56,angle+.28);
+    leaf(q.ico,Math.min(4,c+1),.52,.36,-.08,.54,.48,.50,angle-.35);
+  } else if(style===SHRUB_STYLE.HEDGE) {
+    leaf(q.box,c,0,.44,0,1.42,.74,.98,angle);
+    leaf(q.box,Math.min(4,c+1),-.26,.82,.04,.98,.42,.74,angle+.1);
+    leaf(q.box,Math.max(0,c-1),.34,.70,-.02,.84,.36,.62,angle-.08);
+  } else if(style===SHRUB_STYLE.UPRIGHT) {
+    leaf(q.round,c,-.28,.56,0,.54,.88,.53);
+    leaf(q.ico,Math.min(4,c+1),.28,.46,.12,.44,.62,.43);
+    leaf(q.ico,Math.max(0,c-1),.00,.82,-.06,.40,.44,.38,angle+.2);
+  } else {
+    leaf(q.round,c,0,.48,0,1.08,.64,.84);
+    leaf(q.ico,Math.max(0,c-1),-.56,.34,.08,.54,.44,.48);
+    leaf(q.ico,Math.min(4,c+1),.48,.30,-.04,.46,.38,.40,angle-.28);
   }
 }
 function botanicalSurface(x,z) {
@@ -904,28 +935,66 @@ function botanicalSurface(x,z) {
   }
   return y;
 }
-function tree(x,z,size=1) {
+function decorativePlanter(parent,x,y,z,{width=2.3,depth=1.15,height=.65,kind='shrub',count=3,scale=.42,register=false,footprint=1.4,salt=5303}={}) {
+  const g = new THREE.Group();
+  g.position.set(x,y,z);
+  parent.add(g);
+  box(g,width,height,depth,M.cream,0,height/2,0,.08);
+  box(g,width-.24,.10,depth-.24,M.brown,0,height-.01,0,.04);
+  const r=botanicalRandom(x,z,salt);
+  for(let i=0;i<count;i++) {
+    const child = new THREE.Group();
+    const t = count === 1 ? 0 : i / (count - 1) - .5;
+    child.position.set(
+      count === 1 ? 0 : t * width * .52,
+      height + .02,
+      (r() - .5) * depth * .22
+    );
+    child.scale.setScalar(scale * (.88 + r() * .34));
+    g.add(child);
+    if (kind === 'evergreen') {
+      botanicalTree(child,r,pickTreeStyle(r,'evergreen'));
+    } else {
+      botanicalShrub(child,r,pickShrubStyle(r,'planter'));
+    }
+  }
+  if (register) botanicalSites.push({x,z,r:footprint});
+  return g;
+}
+function windowPlanter(parent,x,y,z,width=.95,depth=.40) {
+  decorativePlanter(parent,x,y,z,{
+    width,
+    depth,
+    height:.20,
+    kind:'shrub',
+    count: width < .85 ? 1 : width < 1.35 ? 2 : 3,
+    scale:.18,
+    register:false,
+    salt: 9803
+  });
+}
+function tree(x,z,size=1,family='mixed') {
   const r=botanicalRandom(x,z,1031),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);
   g.rotation.y=r()*Math.PI*2;city.add(g);
-  botanicalTree(g,r,Math.floor(r()*6));
-  botanicalSites.push({x,z,r:1.65*size});
+  botanicalTree(g,r,pickTreeStyle(r,family));
+  botanicalSites.push({x,z,r:1.8*size});
 }
-function shrub(x,z) {
+function shrub(x,z,size=.95,family='mixed') {
   const r=botanicalRandom(x,z,7103),g=new THREE.Group();
-  g.position.set(x,botanicalSurface(x,z),z);city.add(g);
-  botanicalShrub(g,r,Math.floor(r()*4));
-  botanicalSites.push({x,z,r:1.35});
+  g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);city.add(g);
+  botanicalShrub(g,r,pickShrubStyle(r,family));
+  botanicalSites.push({x,z,r:1.25*size});
 }
-function planter(x,z) {
-  box(city,2.3,.65,1.15,M.cream,x,.65,z);
-  const r=botanicalRandom(x,z,5303);
-  for(let i=-1;i<=1;i++) {
-    const g=new THREE.Group();g.position.set(x+i*.63,.98,z);
-    g.scale.setScalar(.42);city.add(g);
-    botanicalShrub(g,r,Math.floor(r()*4));
-  }
-  botanicalSites.push({x,z,r:1.4});
+function planter(x,z,kind='shrub') {
+  decorativePlanter(city,x,botanicalSurface(x,z),z,{
+    kind,
+    count: kind === 'evergreen' ? 2 : 4,
+    scale: kind === 'evergreen' ? .30 : .44,
+    register:true,
+    footprint:1.55,
+    salt: kind === 'evergreen' ? 6103 : 5303
+  });
 }
 
 function bench(x, z, rot = 0) {
@@ -1371,6 +1440,7 @@ function building(
       box(g, pane + .12, 2.15, .15, M.cream, px, 1.28, face + .11);
       box(g, pane - .12, 1.88, .16, M.glass, px, 1.28, face + .21);
       box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
+      windowPlanter(g, px, .68, face + .48, Math.min(1.1, pane - .22));
     }
     const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
     for (let i = 0; i < stripes; i++) {
@@ -1380,11 +1450,35 @@ function building(
       canopy.rotation.x = .17;
       box(g, aw / stripes + .015, .22, .09, cloth, px, 2.67, face + 1.63, .015);
     }
+    decorativePlanter(g, -w * .30, 0, face + 1.28, {
+      width: .72,
+      depth: .72,
+      height: .46,
+      kind: rand() < .25 ? 'evergreen' : 'shrub',
+      count: 2,
+      scale: .24,
+      register: false,
+      salt: 10021
+    });
+    decorativePlanter(g, w * .30, 0, face + 1.28, {
+      width: .72,
+      depth: .72,
+      height: .46,
+      kind: rand() < .25 ? 'evergreen' : 'shrub',
+      count: 2,
+      scale: .24,
+      register: false,
+      salt: 10039
+    });
   } else {
     box(g, 2.35, .17, .65, M.cream, 0, 2.72, face + .32);
     for (const side of [-1, 1]) {
-      box(g, 1.15, 1.45, .13, M.glass, side * w * .29, 1.55, face + .10);
-      box(g, 1.4, .12, .28, M.cream, side * w * .29, .77, face + .16);
+      const px = side * w * .29;
+      box(g, 1.15, 1.45, .13, M.glass, px, 1.55, face + .10);
+      box(g, 1.4, .12, .28, M.cream, px, .77, face + .16);
+      if (rand() < .55) {
+        windowPlanter(g, px, .68, face + .38, .92, .36);
+      }
     }
     if (kind === 'apartment') {
       // Keep balconies outside the central billboard zone.
@@ -1551,14 +1645,16 @@ function createNeighborBuildings(level) {
   for (let x = -125; x <= 125; x += 13) {
     if (Math.abs(x) < 15) continue;
 
-    if (rand() < .7) {
+    const slot = Math.round((x + 125) / 13);
+    if (slot % 4 === 2) {
+      planter(x, -3, rand() < .25 ? 'evergreen' : 'shrub');
+    } else {
       tree(
         x,
         -3,
-        .65 + rand() * .25
+        .78 + rand() * .42,
+        'evergreen'
       );
-    } else {
-      planter(x, -3);
     }
   }
 
@@ -1580,7 +1676,8 @@ function park(x, z, w, d, type) {
     x, .34, z
   );
 
-  for (let i = 0; i < 5; i++) {
+  const treeCount = type === 'plaza' ? 7 : 11;
+  for (let i = 0; i < treeCount; i++) {
     const xx =
       x - w / 2 + 2 +
       rand() * (w - 4);
@@ -1591,14 +1688,24 @@ function park(x, z, w, d, type) {
 
     if (
       type === 'plaza' &&
-      i < 2
+      Math.abs(xx - x) < 4.5 &&
+      Math.abs(zz - z) < 4.5
     ) continue;
 
     tree(
       xx,
       zz,
-      .7 + rand() * .4
+      .78 + rand() * .72,
+      'park'
     );
+  }
+
+  const shrubCount = type === 'plaza' ? 5 : 9;
+  for (let i = 0; i < shrubCount; i++) {
+    const xx = x - w / 2 + 1.6 + rand() * (w - 3.2);
+    const zz = z - d / 2 + 1.6 + rand() * (d - 3.2);
+    if (type === 'plaza' && Math.abs(xx - x) < 4.8 && Math.abs(zz - z) < 4.8) continue;
+    shrub(xx, zz, .9 + rand() * .55, 'lush');
   }
 
   if (type === 'plaza') {
@@ -1632,6 +1739,7 @@ function park(x, z, w, d, type) {
   } else {
     bench(x, z);
     planter(x + 3, z + 2);
+    planter(x - 3.5, z - 2.4, 'evergreen');
   }
 }
 
@@ -1951,15 +2059,16 @@ function createCity(level) {
         );
       }
 
-      if (rand() < .8) {
-        tree(x - 14, z + 10, .8);
-        tree(x + 14, z - 10, .8);
+      if (rand() < .9) {
+        tree(x - 14, z + 10, .86 + rand() * .35, 'park');
+        tree(x + 14, z - 10, .82 + rand() * .38, 'park');
       }
 
-      if (rand() < .5) {
+      if (rand() < .75) {
         planter(
           x + rand() * 12 - 6,
-          z + 12
+          z + 12,
+          rand() < .2 ? 'evergreen' : 'shrub'
         );
       }
     }
@@ -1974,14 +2083,16 @@ function createCity(level) {
   ) {
     if (Math.abs(x) < 9) continue;
 
-    if (rand() < .74) {
+    const slot = Math.round((x + 138) / 10);
+    if (slot % 5 === 3) {
+      planter(x, -11, rand() < .25 ? 'evergreen' : 'shrub');
+    } else {
       tree(
         x,
         -11,
-        .65 + rand() * .25
+        .76 + rand() * .36,
+        'evergreen'
       );
-    } else {
-      planter(x, -11);
     }
   }
 
