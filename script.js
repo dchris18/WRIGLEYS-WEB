@@ -849,18 +849,7 @@ function botanicalBranch(g,a,b,r) {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
 }
 function pickTreeStyle(r,family='mixed') {
-  if (family === 'evergreen') {
-    return r() < .45 ? TREE_STYLE.CHRISTMAS : TREE_STYLE.EVERGREEN;
-  }
-  if (family === 'park') {
-    return r() < .58 ? TREE_STYLE.ROUND : TREE_STYLE.SPREADING;
-  }
-  return pick([
-    TREE_STYLE.CHRISTMAS,
-    TREE_STYLE.ROUND,
-    TREE_STYLE.SPREADING,
-    TREE_STYLE.EVERGREEN
-  ]);
+  return family === 'park' ? (r() < .58 ? TREE_STYLE.ROUND : TREE_STYLE.SPREADING) : TREE_STYLE.CHRISTMAS;
 }
 function pickShrubStyle(r,family='mixed') {
   if (family === 'lush') {
@@ -877,7 +866,7 @@ function botanicalTree(g,r,style) {
   const turn=r()*Math.PI*2;
   const leaf=(geo,c,x,y,z,sx,sy,sz,rot=turn)=>botanicalPart(g,geo,p[c],x,y,z,sx,sy,sz,rot);
   const trunk=(h,w=.16)=>botanicalPart(g,q.trunk,botanicalBark,0,h/2,0,w,h,w);
-  if(style===TREE_STYLE.CHRISTMAS) {
+  if(style!==TREE_STYLE.ROUND && style!==TREE_STYLE.SPREADING) {
     trunk(3.05,.18);
     leaf(q.tier,dark,0,1.72,0,1.28,1.36,1.28);
     leaf(q.tier,shade,0,2.52,0,1.02,1.24,1.02,turn+.18);
@@ -894,11 +883,6 @@ function botanicalTree(g,r,style) {
     leaf(q.ico,shade,-1.00,2.88,.04,1.02,.90,.92);
     leaf(q.round,light,.02,3.16,0,1.28,1.02,1.06);
     leaf(q.ico,dark,1.07,2.86,.06,.96,.82,.88,turn+.25);
-  } else {
-    trunk(2.35,.18);
-    leaf(q.box,dark,0,2.08,0,1.75,1.02,1.58,turn);
-    leaf(q.box,shade,.18,2.78,-.03,1.32,1.02,1.24,turn+.10);
-    leaf(q.box,light,-.10,3.34,.04,.96,.86,.92,turn-.12);
   }
 }
 function botanicalShrub(g,r,style) {
@@ -940,7 +924,7 @@ function decorativePlanter(parent,x,y,z,{width=2.3,depth=1.15,height=.65,kind='s
   g.position.set(x,y,z);
   parent.add(g);
   box(g,width,height,depth,M.cream,0,height/2,0,.08);
-  box(g,width-.24,.10,depth-.24,M.brown,0,height-.01,0,.04);
+  box(g,width-.24,.10,Math.max(.08,depth-.16),M.brown,0,height-.01,0,.04);
   const r=botanicalRandom(x,z,salt);
   for(let i=0;i<count;i++) {
     const child = new THREE.Group();
@@ -982,9 +966,9 @@ function tree(x,z,size=1,family='mixed') {
 }
 function shrub(x,z,size=.95,family='mixed') {
   const r=botanicalRandom(x,z,7103),g=new THREE.Group();
-  g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);city.add(g);
+  g.position.set(x,botanicalSurface(x,z),z);g.scale.set(size*1.35,size*.9,size*1.35);city.add(g);
   botanicalShrub(g,r,pickShrubStyle(r,family));
-  botanicalSites.push({x,z,r:1.25*size});
+  botanicalSites.push({x,z,r:1.65*size});
 }
 function planter(x,z,kind='shrub') {
   decorativePlanter(city,x,botanicalSurface(x,z),z,{
@@ -1289,6 +1273,23 @@ function building(
     sideSills
   );
 
+  // Place selected upper-floor boxes directly on existing sill tops.
+  const sillRandom = botanicalRandom(x,z,7731);
+  for (const [xx,yy,zz] of frontSills) {
+    if (sillRandom() > .24) continue;
+    // Avoid the central billboard area and keep the box inside the sill.
+    if (Math.abs(xx) < Math.min(w-1.3,9.5)/2 && Math.abs(yy-h*.58)<4) continue;
+    windowPlanter(g,xx,yy+.065,zz,.98,.26);
+  }
+  for (const [xx,yy,zz] of sideSills) {
+    if (sillRandom() > .16) continue;
+    const holder = new THREE.Group();
+    holder.position.set(xx,yy+.06,zz);
+    holder.rotation.y=Math.PI/2;
+    g.add(holder);
+    windowPlanter(holder,0,0,0,.98,.26);
+  }
+
   // Ground-floor shops and cafes.
 
   if (
@@ -1440,7 +1441,7 @@ function building(
       box(g, pane + .12, 2.15, .15, M.cream, px, 1.28, face + .11);
       box(g, pane - .12, 1.88, .16, M.glass, px, 1.28, face + .21);
       box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
-      windowPlanter(g, px, .68, face + .48, Math.min(1.1, pane - .22));
+      // Street-level pots remain on the ground.
     }
     const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
     for (let i = 0; i < stripes; i++) {
@@ -1477,7 +1478,7 @@ function building(
       box(g, 1.15, 1.45, .13, M.glass, px, 1.55, face + .10);
       box(g, 1.4, .12, .28, M.cream, px, .77, face + .16);
       if (rand() < .55) {
-        windowPlanter(g, px, .68, face + .38, .92, .36);
+        windowPlanter(g, px, .83, face + .16, .92, .25);
       }
     }
     if (kind === 'apartment') {
@@ -5492,12 +5493,17 @@ function v32Landscape(level) {
   const batches=new Map(),temp=new THREE.Group();
   let nearCount=0,farCount=0;
   function plant(x,z,size,isTree,near) {
-    const radius=(isTree?1.82:1.24)*size+.40;
+    const radius=(isTree?1.45:1.65)*size+.25;
     const y=plantingHeight(x,z,radius);if(y===null)return false;
     const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(size);
     g.rotation.y=random()*Math.PI*2;temp.add(g);
-    if(isTree)botanicalTree(g,random,Math.floor(random()*6));
-    else botanicalShrub(g,random,Math.floor(random()*4));
+    if(isTree) {
+      const inPark=nearby(x,z,0).some(b=>b.kind==='lawn'&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1);
+      botanicalTree(g,random,pickTreeStyle(random,inPark?'park':'evergreen'));
+    } else {
+      g.scale.set(size*1.35,size*.9,size*1.35);
+      botanicalShrub(g,random,pickShrubStyle(random,'lush'));
+    }
     g.updateMatrixWorld(true);
     g.traverse(o=>{
       if(!o.isMesh)return;
@@ -5521,11 +5527,19 @@ function v32Landscape(level) {
   }
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
   shuffle(nearCandidates);shuffle(farCandidates);
+  // Give the narrow main-road verge priority before filling other lawns.
+  for (let x=-135;x<=135;x+=5.5) {
+    const xx=x+(random()-.5)*1.8;
+    const z=-25.5+(random()-.5)*.45;
+    const isTree=random()<.27;
+    if (!plant(xx,z,isTree?.60+random()*.12:.62+random()*.10,isTree,true))
+      plant(xx,z,.60+random()*.18,false,true);
+  }
   for(const [x,z] of nearCandidates) {
-    if(nearCount>=210)break;
+    if(nearCount>=275)break;
     const isTree=random()<.43;
-    if(!plant(x,z,isTree?.67+random()*.43:.45+random()*.47,isTree,true)&&isTree)
-      plant(x,z,.42+random()*.33,false,true);
+    if(!plant(x,z,isTree?.67+random()*.43:.78+random()*.42,isTree,true)&&isTree)
+      plant(x,z,.72+random()*.30,false,true);
   }
   for(const [x,z] of farCandidates) {
     if(farCount>=170)break;
