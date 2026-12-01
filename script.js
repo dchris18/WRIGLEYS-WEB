@@ -4414,7 +4414,7 @@ for (let i = 0; i < 12; i++) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const cloud = new THREE.Sprite(new THREE.SpriteMaterial({
-    map:texture, transparent:true, opacity:.65, depthWrite:false,
+    map:texture, transparent:true, opacity:.88, depthWrite:false,
     fog:false, toneMapped:false
   }));
   const size = 2.24 * (85 + cloudRandom()*100);
@@ -4422,7 +4422,7 @@ for (let i = 0; i < 12; i++) {
   vintageClouds.add(cloud);
   cloudOrbits.push({cloud, angle:i*Math.PI*2/12+cloudRandom()*.3,
     radius:330+cloudRandom()*260, altitude:85+cloudRandom()*155,
-    speed:.004+cloudRandom()*.006});
+    speed:.0056+cloudRandom()*.0084});
 }
 
 // V21: connected angular alpine ridges with crisp snowcaps.
@@ -4441,7 +4441,7 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
     const t=k/count*Math.PI*2+phase;
     const shoulder = (sector % 2 === 0 && j === 8) ? .79 : profile[j];
     const h=22+amplitude*summits[sector]*shoulder;
-    const snowFraction=.49+.13*Math.sin(k*2.7);
+    const snowFraction=.73+.08*Math.sin(k*2.7);
     const ridgeR=radius+25*Math.sin(k*1.7);
     const point=(r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];
     rows.push([point(radius-190,-5),point(radius-105,h*.35),
@@ -4466,8 +4466,9 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
     vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
   })));
 }
-alpineRange(1050,.10,390,'#a9bfae',.32,true);
-alpineRange(850,.17,150,'#78978a',.28,true);
+alpineRange(1320,.36,470,'#a9bfae',.56,true);
+alpineRange(1050,.10,460,'#a9bfae',.32,true);
+alpineRange(850,.17,178,'#78978a',.28,true);
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
