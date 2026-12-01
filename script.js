@@ -398,6 +398,7 @@ async function preloadAdvertisements() {
   );
 
   populateAdvertisements();
+  pedestrianRoutesDirty = true;
 }
 
 function randomAdvertisement() {
@@ -1696,6 +1697,7 @@ function createCity(level) {
 
   peopleGroup.clear();
   pedestrians.length = 0;
+  pedestrianRoutesDirty = true;
 
   rand = rng(
     2026 + level * 9173
@@ -2021,7 +2023,7 @@ function winterForm(parent, rings, material, x=0,y=0,z=0) {
   const mesh=new THREE.Mesh(winterMeshCache.get(key),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
 function pedestrian(x,z,dir,speed,i) {
-  const g=new THREE.Group();g.position.set(x,.4,z);peopleGroup.add(g);
+  const g=new THREE.Group();g.position.set(x,.4,z);g.visible=false;peopleGroup.add(g);
   // Independent random stream preserves the existing city layout.
   const r=rng(83219+floor*9173+i*7919), choose=a=>a[Math.floor(r()*a.length)];
   const female=i%2===0, coat=choose(winterColors), pants=choose(winterColors), hat=choose(winterColors), scarf=choose(winterColors), skin=choose(winterSkin), hair=choose(winterHair);
@@ -2045,7 +2047,8 @@ function pedestrian(x,z,dir,speed,i) {
     if(r()<.35) winterForm(g,[[2.28,.06,.06],[2.34,.075,.075],[2.40,.025,.025]],hat);
   }
   if(r()<.65) {winterForm(g,[[1.63,.16,.15],[1.73,.17,.16],[1.78,.14,.14]],scarf);box(g,.13,.32,.045,scarf,.09,1.50,-.19,.012);}
-  const arms=[],legs=[],knees=[],elbows=[];
+  const arms=[],legs=[],knees=[],elbows=[],feet=[];
+  winterForm(g,[[.805,hip*.88,.16],[.89,hip,.18],[.99,hip,.19]],pants);
   for(const side of [-1,1]) {
     const a=new THREE.Group();a.position.set(side*(shoulder+.045),1.53,0);g.add(a);a.rotation.z=side*.16;
     winterForm(a,[[-.32,.095,.10],[-.18,.12,.12],[.04,.135,.135]],coat);
@@ -2053,82 +2056,198 @@ function pedestrian(x,z,dir,speed,i) {
     winterForm(e,[[-.30,.075,.085],[-.12,.10,.105],[.035,.10,.105]],coat);
     winterForm(e,[[-.43,.065,.075],[-.37,.09,.085],[-.28,.075,.075]],r()<.7?hat:skin);
     arms.push(a);elbows.push(e);
-    const l=new THREE.Group();l.position.set(side*.155,.94,0);g.add(l);
+    const l=new THREE.Group();l.position.set(side*.155,.93,0);g.add(l);
     winterForm(l,[[-.43,.115,.115],[-.20,.14,.145],[.035,.15,.15]],pants);
     const k=new THREE.Group();k.position.y=-.40;l.add(k);
     winterForm(k,[[-.40,.09,.10],[-.19,.105,.115],[.04,.115,.115]],pants);
-    winterForm(k,[[-.54,.12,.19,-.07],[-.43,.125,.20,-.07],[-.35,.10,.105]],winterBoot);
+    const foot=new THREE.Group();foot.position.y=-.40;k.add(foot);
+    winterForm(foot,[[-.14,.12,.19,-.07],[-.03,.125,.20,-.07],[.05,.10,.105]],winterBoot);
+    feet.push(foot);
     legs.push(l);knees.push(k);
   }
   g.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
   const scale=.85+rand()*.25;g.scale.setScalar(scale*(female?.95:1));
-  pedestrians.push({g,dir,speed,arms,legs,knees,elbows,phase:rand()*6.28,reaction:0,walkSpeed:0,homeZ:z,scale:scale*(female?.95:1)});
+  pedestrians.push({g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
 }
 
-// Walkable strips and conservative collision envelopes in world units.
-function pedestrianClear(p,x,z) {
-  const radius=.48*p.scale;
-  if(Math.hypot(x-target.x,z-target.z)<.83+radius) return false;
-  for(const b of placedBuildings) {
-    if(Math.abs(x-b.x)<b.w/2+radius+.85 && Math.abs(z-b.z)<b.d/2+radius+2.5) return false;
-  }
-  for(const q of pedestrians) {
-    if(q!==p && Math.hypot(x-q.g.position.x,z-q.g.position.z)<radius+.48*q.scale+.16) return false;
-  }
-  return true;
+// V30: sidewalk patrol corridors and distance-driven, planted-foot gait.
+// The four walk-cycle poses are contact, down, passing and up.
+// Each stance foot travels backwards relative to the root at exactly the
+// root's forward speed. Two-link IK keeps the ankle at pavement height.
+let pedestrianRoutesDirty = true;
+const PED_CLEARANCE = .66;
+const PED_ROUTE_GAP = 1.55;
+const pedBox = new THREE.Box3();
+
+function pedestrianBounds(mesh) {
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  return pedBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
 }
-function pedestrianStrip(p) {
-  return p.homeZ < -40 ? [-47.5,-46] : p.homeZ < -10 ? [-21,-13] : [-6,-3.5];
-}
-function updatePeople(dt) {
-  dt=Math.min(dt,.05);
-  for(const p of pedestrians) {
-    const pos=p.g.position, [lo,hi]=pedestrianStrip(p);
-    // Resolve unsafe initial placements before walking.
-    if(!p.routeReady) {
-      let found=false;
-      for(let k=0;k<280&&!found;k++) {
-        const x=k===0?pos.x:-138+((pos.x+138+k*7.37)%276+276)%276;
-        for(const z of [clamp(p.homeZ,lo,hi),lo,(lo+hi)/2,hi]) {
-          if(pedestrianClear(p,x,z)) {pos.x=x;pos.z=z;found=true;break;}
+
+function rebuildPedestrianRoutes() {
+  pedestrianRoutesDirty = false;
+  city.updateMatrixWorld(true);
+  const pavement = [];
+  const obstacles = [];
+  const trafficRoots = new Set(cars.map(c => c.g));
+  for (const mesh of city.children) {
+    if (!mesh.isMesh || mesh.material !== M.walk) continue;
+    const b = pedestrianBounds(mesh);
+    if (b.max.x-b.min.x < 5 || b.max.z-b.min.z < 2 || b.max.y > .6) continue;
+    // All routes stay inside the original concrete surfaces, not grass.
+    if (b.min.z < -72 || b.max.z > 24) continue;
+    pavement.push({x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z,y:b.max.y});
+  }
+  function scan(obj) {
+    if (trafficRoots.has(obj)) return;
+    if (obj.isMesh && !obj.isInstancedMesh && ![M.walk,M.road,M.line,M.grass].includes(obj.material)) {
+      const b = pedestrianBounds(obj);
+      if (b.max.y > .52 && b.min.y < 2.55 && b.max.x-b.min.x > .025 && b.max.z-b.min.z > .025) {
+        obstacles.push({x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z});
+      }
+    }
+    for (const child of obj.children) scan(child);
+  }
+  scan(city);
+  // The spawn building is not a child of city; reserve its footprint too.
+  for (const b of placedBuildings) {
+    if (b.spawnBuilding) obstacles.push({x0:b.x-b.w/2,x1:b.x+b.w/2,z0:b.z-b.d/2,z1:b.z+b.d/2});
+  }
+  // Conservative footprint for the bin, including its rim.
+  obstacles.push({x0:target.x-.83,x1:target.x+.83,z0:target.z-.83,z1:target.z+.83});
+  const routes = [];
+  for (const s of pavement) {
+    const group = s.z1 <= -40 ? 'far' : s.z0 >= -5 ? 'side' : 'near';
+    // Use the street-facing edge of the across-street blocks first.
+    // On broad sidewalks use spaced parallel lanes.
+    const zs = group === 'far' ? [s.z1-.85,s.z1-3.15,s.z0+.85] : group === 'side' ? [s.z0+.85,s.z0+3.15,s.z1-.85] : [s.z0+1.1,s.z0+4.0,s.z0+6.9,s.z0+9.8,s.z0+12.7];
+    for (const z of zs) {
+      if(z<s.z0+PED_CLEARANCE || z>s.z1-PED_CLEARANCE) continue;
+      let spans = [[s.x0+PED_CLEARANCE,s.x1-PED_CLEARANCE]];
+      for (const b of obstacles) {
+        if(z<b.z0-PED_CLEARANCE || z>b.z1+PED_CLEARANCE) continue;
+        const lo=b.x0-PED_CLEARANCE, hi=b.x1+PED_CLEARANCE;
+        const next=[];
+        for(const [a,c] of spans) {
+          if(hi<=a || lo>=c) next.push([a,c]);
+          else {if(lo>a) next.push([a,lo]); if(hi<c) next.push([hi,c]);}
+        }
+        spans=next;
+      }
+      for(const [a,b] of spans) {
+        const length=b-a;
+        if(length<5.5) continue;
+        // Private patrol intervals: adjacent pedestrians cannot meet head-on.
+        const count=Math.max(1,Math.floor((length+PED_ROUTE_GAP)/(22+PED_ROUTE_GAP)));
+        const size=(length-(count-1)*PED_ROUTE_GAP)/count;
+        for(let j=0;j<count;j++) {
+          const x0=a+j*(size+PED_ROUTE_GAP), x1=x0+size;
+          // Disallow overlapping patrols even if two pavement meshes overlap.
+          if(routes.some(r=>Math.abs(r.z-z)<PED_ROUTE_GAP && x0<r.x1+PED_ROUTE_GAP && x1>r.x0-PED_ROUTE_GAP)) continue;
+          routes.push({x0,x1,z,y:s.y,group,used:false});
         }
       }
-      p.routeReady=found;
-      p.g.visible=found;
-      if(!found) continue;
     }
+  }
+  for (const p of pedestrians) {
+    const preferred=p.homeZ<-40?'far':p.homeZ<-10?'near':'side';
+    const available=routes.filter(r=>!r.used);
+    // Prefer a nearby sidewalk on the original side of the street.
+    available.sort((a,b)=>{
+      const score=r=>(r.group===preferred?0:1000)+Math.abs((r.x0+r.x1)/2-p.spawnX)+Math.abs(r.z-p.homeZ)*.5;
+      return score(a)-score(b);
+    });
+    const route=available[0];
+    p.route=route||null;
+    p.g.visible=!!route;
+    if(!route) continue;
+    route.used=true;
+    const sameRoute=Math.abs(p.g.position.z-route.z)<.01 && p.g.position.x>=route.x0 && p.g.position.x<=route.x1;
+    p.g.position.x=sameRoute?p.g.position.x:clamp(p.spawnX,route.x0+.4,route.x1-.4);
+    p.g.position.z=route.z;
+    p.g.position.y=route.y;
+    if(!sameRoute) {p.walkSpeed=0;p.gaitBlend=0;p.turning=false;}
+    if(p.g.position.x>route.x1-.5) p.dir=-1;
+    if(p.g.position.x<route.x0+.5) p.dir=1;
+    if(!sameRoute) p.g.rotation.y=p.dir>0?-Math.PI/2:Math.PI/2;
+  }
+}
+
+function updatePedestrianPose(p,dt) {
+  // One cycle = two steps. Speed controls distance along the cycle,
+  // rather than exaggerating the animation independently of movement.
+  const blend=p.gaitBlend;
+  const cycle=p.phase;
+  const stride=p.stride;
+  const stance=.62;
+  const bob=(-.025-.035*Math.cos(cycle*4*Math.PI-.55))*blend;
+  p.g.position.y=p.route.y+bob*p.scale;
+  p.g.rotation.z=0;
+  const hipHeight=.93;
+  const upper=.40, lower=.40;
+  for(let i=0;i<2;i++) {
+    const side=i===0?-1:1;
+    const t=(cycle+i*.5)%1;
+    const reach=stride*stance*.5;
+    let forward,lift,footPitch=0;
+    if(t<stance) {
+      // Contact -> down -> passing -> toe off. The shoe stays on pavement.
+      forward=reach-stride*t;
+      lift=0;
+    } else {
+      const u=(t-stance)/(1-stance);
+      const smooth=u*u*(3-2*u);
+      // Cubic Hermite: match the stance velocity at both boundaries.
+      forward=lerp(-reach,reach,smooth)-stride*(1-stance)*(2*u*u*u-3*u*u+u);
+      lift=.105*Math.pow(Math.sin(Math.PI*u),1.35);
+      footPitch=-.17*Math.sin(2*Math.PI*u);
+    }
+    forward*=blend;lift*=blend;footPitch*=blend;
+    // Account for shoe thickness and the root's subtle vertical motion.
+    const ankle=.14+lift+Math.abs(Math.sin(footPitch))*.26-bob;
+    const drop=hipHeight-ankle;
+    const distance=clamp(Math.hypot(drop,forward),.05,upper+lower-.001);
+    const knee=-Math.acos(clamp((distance*distance-upper*upper-lower*lower)/(2*upper*lower),-1,1));
+    const hip=Math.atan2(forward,drop)-Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee));
+    p.legs[i].rotation.x=hip;
+    p.knees[i].rotation.x=knee;
+    p.feet[i].rotation.x=footPitch-hip-knee;
+    // Opposite arm swing, relaxed elbows, and restrained shoulders.
+    const swing=-Math.cos((t-.07)*2*Math.PI);
+    p.arms[i].rotation.x=swing*.23*blend;
+    p.arms[i].rotation.z=side*(.19+(p.reaction>0?.30:0));
+    p.elbows[i].rotation.x=.13+Math.max(0,swing)*.12*blend;
+  }
+}
+
+function updatePeople(dt) {
+  dt=clamp(dt,0,.05);
+  if(pedestrianRoutesDirty) rebuildPedestrianRoutes();
+  for(const p of pedestrians) {
+    if(!p.route) continue;
+    const pos=p.g.position,r=p.route;
     let moved=0;
     if(p.reaction>0) p.reaction=Math.max(0,p.reaction-dt);
-    else {
-      const step=p.speed*dt;
-      let nx=pos.x+p.dir*step;
-      if(Math.abs(nx)>138) {p.dir*=-1;nx=pos.x+p.dir*step;}
-      const lane=clamp(p.homeZ+(p.dir>0?.55:-.55),lo,hi);
-      const dz=clamp(lane-pos.z,-step*.45,step*.45);
-      const candidates=[[nx,pos.z+dz],[nx,pos.z],[nx,clamp(pos.z+step*.85,lo,hi)],[nx,clamp(pos.z-step*.85,lo,hi)],[pos.x,clamp(pos.z+p.dir*step,lo,hi)]];
-      for(const [x,z] of candidates) {
-        if(pedestrianClear(p,x,z)) {moved=Math.hypot(x-pos.x,z-pos.z);pos.x=x;pos.z=z;break;}
-      }
-      // Turn back if a narrow sidewalk remains blocked.
-      p.blocked=moved<step*.1?(p.blocked||0)+dt:0;
-      if(p.blocked>1.4) {p.dir*=-1;p.blocked=0;}
+    const end=p.dir>0?r.x1:r.x0;
+    const remaining=Math.max(0,(end-pos.x)*p.dir);
+    if(remaining<.025&&!p.turning&&p.reaction<=0) {
+      p.dir*=-1;p.turning=true;p.walkSpeed=0;
     }
-    p.walkSpeed=lerp(p.walkSpeed,moved/Math.max(dt,.001),1-Math.exp(-dt*9));
-    const amp=clamp(p.walkSpeed/1.1,0,1);
-    p.phase+=moved*5.5;
     const heading=p.dir>0?-Math.PI/2:Math.PI/2;
     const delta=Math.atan2(Math.sin(heading-p.g.rotation.y),Math.cos(heading-p.g.rotation.y));
-    p.g.rotation.y+=delta*(1-Math.exp(-dt*8));
-    for(let i=0;i<2;i++) {
-      const side=i===0?-1:1, t=p.phase+i*Math.PI, wave=Math.sin(t);
-      p.legs[i].rotation.x=wave*.29*amp;
-      p.knees[i].rotation.x=Math.max(0,-wave)*.38*amp;
-      p.arms[i].rotation.x=-wave*.19*amp;
-      p.arms[i].rotation.z=side*(.16+(p.reaction>0?.45:0));
-      p.elbows[i].rotation.x=-.12-Math.max(0,wave)*.10*amp;
+    p.g.rotation.y+=delta*(1-Math.exp(-dt*7));
+    if(p.turning && Math.abs(delta)<.12) p.turning=false;
+    const desired=p.turning||p.reaction>0?0:Math.min(p.speed,Math.sqrt(2*1.8*remaining));
+    p.walkSpeed+=clamp(desired-p.walkSpeed,-dt*3.0,dt*1.8);
+    if(!p.turning&&p.reaction<=0) {
+      moved=Math.min(remaining,p.walkSpeed*dt);
+      pos.x=clamp(pos.x+p.dir*moved,r.x0,r.x1);
     }
-    pos.y=.4+(1-Math.cos(p.phase*2))*.018*amp;
-    p.g.rotation.z=Math.sin(p.phase)*.018*amp;
+    // Each stride is expressed in character-local units; scale to world units.
+    p.phase=(p.phase+moved/(p.stride*p.scale))%1;
+    const targetBlend=p.turning||p.reaction>0?0:clamp(p.walkSpeed/.48,0,1);
+    p.gaitBlend=lerp(p.gaitBlend,targetBlend,1-Math.exp(-dt*8));
+    updatePedestrianPose(p,dt);
   }
 }
 
@@ -4220,6 +4339,7 @@ function updateFlight(dt) {
   }
 
   for (const p of pedestrians) {
+    if (!p.g.visible) continue;
     const center =
       p.g.localToWorld(
         new THREE.Vector3(
