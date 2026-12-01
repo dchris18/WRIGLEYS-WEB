@@ -809,63 +809,123 @@ function sign(parent, t, w, x, y, z) {
 // TREES AND STREET DECORATIONS
 // ============================================================
 
-function tree(x, z, size = 1) {
-  const g = new THREE.Group();
-
-  g.position.set(x, .37, z);
-  g.scale.setScalar(size);
-
-  city.add(g);
-
-  cyl(g, .18, .24, 2.1, M.wood, 0, 1.1);
-
-  for (let i = 0; i < 3; i++) {
-    const crown = ball(
-      g,
-      1.25 - i * .16,
-      [M.leaf3, M.leaf, M.leaf2][i],
-      (i - 1) * .18,
-      2.65 + i * .65,
-      0
-    );
-
-    crown.scale.set(
-      1.1, 1.1, .95
-    );
+// V32: shared, faceted botanical models. Randomness is isolated from city generation.
+const botanicalMaterials = ['#174b45','#4a7567','#668a70','#8ea987','#b3cea5']
+  .map(c => new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+const botanicalBark = new THREE.MeshStandardMaterial({color:'#786b50',roughness:1,flatShading:true});
+const botanicalGeo = {
+  ico: new THREE.IcosahedronGeometry(1,0),
+  round: new THREE.IcosahedronGeometry(1,1),
+  box: new THREE.BoxGeometry(1,1,1),
+  cone: new THREE.CylinderGeometry(.035,1,1,7,1),
+  tier: new THREE.CylinderGeometry(.44,1,1,7,1),
+  trunk: new THREE.CylinderGeometry(.72,1,1,7,1)
+};
+const botanicalSites = [];
+function botanicalRandom(x,z,salt=0) {
+  return rng((Math.imul(Math.round(x*103),73856093)^Math.imul(Math.round(z*107),19349663)^salt)>>>0);
+}
+function botanicalPart(g,geometry,material,x,y,z,sx,sy,sz,angle=0) {
+  const m=new THREE.Mesh(geometry,material);
+  m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.y=angle;
+  m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
+}
+function botanicalBranch(g,a,b,r) {
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b);
+  const delta=end.clone().sub(start),mid=start.clone().add(end).multiplyScalar(.5);
+  const m=botanicalPart(g,botanicalGeo.trunk,botanicalBark,mid.x,mid.y,mid.z,r,delta.length(),r);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+}
+function botanicalTree(g,r,style) {
+  const p=botanicalMaterials, q=botanicalGeo;
+  const shade=1+Math.floor(r()*3), light=Math.min(4,shade+1), dark=Math.max(0,shade-1);
+  const turn=r()*Math.PI*2;
+  const leaf=(geo,c,x,y,z,sx,sy,sz,rot=turn)=>botanicalPart(g,geo,p[c],x,y,z,sx,sy,sz,rot);
+  const trunk=(h,w=.16)=>botanicalPart(g,q.trunk,botanicalBark,0,h/2,0,w,h,w);
+  if(style===0) { // Layered evergreen, with a strong triangular silhouette.
+    trunk(3.0,.18);
+    leaf(q.tier,dark,0,1.78,0,1.25,1.45,1.25);
+    leaf(q.tier,shade,0,2.65,0,.98,1.36,.98,turn+.22);
+    leaf(q.cone,light,0,3.52,0,.73,1.45,.73,turn+.12);
+  } else if(style===1) { // Upright faceted poplar.
+    trunk(1.95,.16);
+    leaf(q.ico,shade,0,2.56,0,.93,1.77,.89);
+    leaf(q.ico,light,-.15,3.35,.1,.64,.97,.64,turn+.4);
+  } else if(style===2) { // Broad, single-crown deciduous tree.
+    trunk(2.0,.20);
+    leaf(q.round,shade,0,2.89,0,1.46,1.37,1.28);
+    leaf(q.ico,light,-.55,3.12,.16,.78,.83,.76,turn+.35);
+  } else if(style===3) { // Forked, spreading shade tree.
+    trunk(1.72,.20);
+    botanicalBranch(g,[0,1.18,0],[-.93,2.5,.02],.125);
+    botanicalBranch(g,[0,1.26,0],[.91,2.63,.10],.13);
+    leaf(q.ico,shade,-.91,2.77,.03,1.0,.91,.91);
+    leaf(q.round,light,.12,3.24,0,1.21,1.06,1.04);
+    leaf(q.ico,dark,1.03,2.83,.10,.91,.83,.88,turn+.4);
+  } else if(style===4) { // Geometric, tiered street tree.
+    trunk(2.1,.18);
+    leaf(q.box,dark,0,2.08,0,1.95,1.13,1.77,turn);
+    leaf(q.box,shade,.27,2.87,-.06,1.55,1.21,1.48,turn+.10);
+    leaf(q.box,light,-.20,3.37,.06,1.14,1.03,1.12,turn-.12);
+  } else { // Rounded, layered topiary.
+    trunk(1.85,.17);
+    leaf(q.round,dark,0,1.79,0,1.10,.68,1.02);
+    leaf(q.round,shade,0,2.55,0,.87,.66,.83,turn+.3);
+    leaf(q.round,light,0,3.23,0,.60,.61,.57);
   }
 }
-
-function shrub(x, z) {
-  for (let i = 0; i < 3; i++) {
-    ball(
-      city,
-      .48,
-      i % 2 ? M.leaf : M.leaf2,
-      x + (i - 1) * .48,
-      .65,
-      z + (i % 2) * .15
-    );
+function botanicalShrub(g,r,style) {
+  const q=botanicalGeo,p=botanicalMaterials;
+  const c=1+Math.floor(r()*3),angle=r()*Math.PI*2;
+  const leaf=(geo,color,x,y,z,sx,sy,sz,rot=angle)=>botanicalPart(g,geo,p[color],x,y,z,sx,sy,sz,rot);
+  if(style===0) { // Two overlapping faceted shrub forms.
+    leaf(q.ico,c,0,.64,0,.87,.81,.73);
+    leaf(q.ico,Math.max(0,c-1),.65,.35,.16,.53,.48,.48,angle+.4);
+  } else if(style===1) { // Clipped, angular hedge.
+    leaf(q.box,c,0,.37,0,1.40,.74,.91,angle);
+    leaf(q.box,Math.min(4,c+1),-.19,.79,.02,.92,.36,.68,angle);
+  } else if(style===2) { // Small upright evergreen shrubs.
+    leaf(q.round,c,-.31,.59,0,.47,.79,.49);
+    leaf(q.ico,Math.min(4,c+1),.35,.42,.12,.39,.57,.40);
+  } else { // Rounded, low mound.
+    leaf(q.round,c,0,.47,0,.93,.59,.75);
+    leaf(q.ico,Math.max(0,c-1),-.61,.30,.09,.48,.41,.45);
   }
 }
-
-function planter(x, z) {
-  box(
-    city,
-    2.3, .65, 1.15,
-    M.cream,
-    x, .65, z
-  );
-
-  for (let i = -1; i <= 1; i++) {
-    ball(
-      city,
-      .43,
-      M.leaf2,
-      x + i * .6,
-      1.15,
-      z
-    );
+function botanicalSurface(x,z) {
+  // Correct planted height on the pre-existing city sidewalks and park lawns.
+  let y=-.1;
+  for(const o of city.children) {
+    if(!o.isMesh||![M.walk,M.grass2,M.grass].includes(o.material)) continue;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const b=o.geometry.boundingBox;
+    if(x>=o.position.x+b.min.x&&x<=o.position.x+b.max.x&&z>=o.position.z+b.min.z&&z<=o.position.z+b.max.z)
+      y=Math.max(y,o.position.y+b.max.y);
   }
+  return y;
+}
+function tree(x,z,size=1) {
+  const r=botanicalRandom(x,z,1031),g=new THREE.Group();
+  g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);
+  g.rotation.y=r()*Math.PI*2;city.add(g);
+  botanicalTree(g,r,Math.floor(r()*6));
+  botanicalSites.push({x,z,r:1.65*size});
+}
+function shrub(x,z) {
+  const r=botanicalRandom(x,z,7103),g=new THREE.Group();
+  g.position.set(x,botanicalSurface(x,z),z);city.add(g);
+  botanicalShrub(g,r,Math.floor(r()*4));
+  botanicalSites.push({x,z,r:1.35});
+}
+function planter(x,z) {
+  box(city,2.3,.65,1.15,M.cream,x,.65,z);
+  const r=botanicalRandom(x,z,5303);
+  for(let i=-1;i<=1;i++) {
+    const g=new THREE.Group();g.position.set(x+i*.63,.98,z);
+    g.scale.setScalar(.42);city.add(g);
+    botanicalShrub(g,r,Math.floor(r()*4));
+  }
+  botanicalSites.push({x,z,r:1.4});
 }
 
 function bench(x, z, rot = 0) {
@@ -1675,6 +1735,7 @@ function car(x,z,m,dir=1) {
 // ============================================================
 
 function createCity(level) {
+  botanicalSites.length = 0;
   placedBuildings.length = 0;
 
   colorRand = rng(
@@ -5434,11 +5495,138 @@ function v17UpdateAtmosphere(level) {
 // GENERATE THE COMPLETE EXTENDED CITY
 // ============================================================
 
+// V32: landscape only exposed lawns/verges, not paved routes or building footprints.
+function v32Landscape(level) {
+  const random=rng(320329+level*8731);
+  const cellSize=16,grid=new Map(),bounds=new THREE.Box3(),instance=new THREE.Matrix4();
+  const worldMatrix=new THREE.Matrix4();
+  const cell=(x,z)=>`${x},${z}`;
+  function insert(b,kind) {
+    const item={x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z,y:b.max.y,kind};
+    for(let i=Math.floor(item.x0/cellSize);i<=Math.floor(item.x1/cellSize);i++)
+      for(let j=Math.floor(item.z0/cellSize);j<=Math.floor(item.z1/cellSize);j++) {
+        const key=cell(i,j);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(item);
+      }
+  }
+  function reserve(x,z,r,kind='solid') {
+    bounds.min.set(x-r,0,z-r);bounds.max.set(x+r,3,z+r);insert(bounds,kind);
+  }
+  function nearby(x,z,r) {
+    const set=new Set();
+    for(let i=Math.floor((x-r)/cellSize);i<=Math.floor((x+r)/cellSize);i++)
+      for(let j=Math.floor((z-r)/cellSize);j<=Math.floor((z+r)/cellSize);j++)
+        for(const b of grid.get(cell(i,j))||[])set.add(b);
+    return [...set];
+  }
+  city.updateMatrixWorld(true);v17Outskirts.updateMatrixWorld(true);
+  const traffic=new Set(cars.map(c=>c.g));
+  function scan(o) {
+    if(traffic.has(o))return;
+    if(o.isMesh) {
+      const material=o.material;
+      // Grass2 is a raised lawn in a park. Grass is the large underlying ground.
+      if(material!==M.grass&&material!==M.line) {
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+        const kind=material===M.grass2?'lawn':material===M.walk?'pavement':material===M.road?'road':'solid';
+        if(o.isInstancedMesh) {
+          // Distant windows and roofs do not require individual reservations.
+          if(kind!=='solid')for(let i=0;i<o.count;i++) {
+            o.getMatrixAt(i,instance);worldMatrix.multiplyMatrices(o.matrixWorld,instance);
+            bounds.copy(o.geometry.boundingBox).applyMatrix4(worldMatrix);insert(bounds,kind);
+          }
+        } else {
+          bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          if(kind!=='solid'||(bounds.min.y<4.3&&bounds.max.y>.05))insert(bounds,kind);
+        }
+      }
+    }
+    for(const child of o.children)scan(child);
+  }
+  scan(city);scan(v17Outskirts);
+  // Existing distant buildings are instanced; reserve their actual footprints.
+  for(const b of [...placedBuildings,...v17BuildingRecords]) {
+    bounds.min.set(b.x-b.w/2-1,0,b.z-b.d/2-1);
+    bounds.max.set(b.x+b.w/2+1,b.h,b.z+b.d/2+1);insert(bounds,'solid');
+  }
+  for(const site of botanicalSites)reserve(site.x,site.z,site.r);
+  // Keep the entire aiming/target area open, including the balcony and bin.
+  bounds.min.set(-13,0,-25);bounds.max.set(13,4,4);insert(bounds,'solid');
+  function overlaps(b,x,z,r) {
+    const dx=Math.max(b.x0-x,0,x-b.x1),dz=Math.max(b.z0-z,0,z-b.z1);
+    return dx*dx+dz*dz<r*r;
+  }
+  function plantingHeight(x,z,r) {
+    const list=nearby(x,z,r+.8);
+    // A raised park lawn can sit over a paved base. Stay within its edges.
+    const lawn=list.find(b=>b.kind==='lawn'&&x-r>b.x0&&x+r<b.x1&&z-r>b.z0&&z+r<b.z1);
+    for(const b of list) {
+      if(!overlaps(b,x,z,r))continue;
+      if(b.kind==='lawn') {if(!lawn)return null;continue;}
+      if(b.kind==='pavement'&&lawn&&b.y<lawn.y-.02)continue;
+      return null;
+    }
+    return lawn?lawn.y:(Math.abs(x)<170&&z>-250&&z<110?-.1:-.53);
+  }
+  const batches=new Map(),temp=new THREE.Group();
+  let nearCount=0,farCount=0;
+  function plant(x,z,size,isTree,near) {
+    const radius=(isTree?1.82:1.24)*size+.40;
+    const y=plantingHeight(x,z,radius);if(y===null)return false;
+    const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(size);
+    g.rotation.y=random()*Math.PI*2;temp.add(g);
+    if(isTree)botanicalTree(g,random,Math.floor(random()*6));
+    else botanicalShrub(g,random,Math.floor(random()*4));
+    g.updateMatrixWorld(true);
+    g.traverse(o=>{
+      if(!o.isMesh)return;
+      const key=`${o.geometry.id}:${o.material.id}:${near}`;
+      if(!batches.has(key))batches.set(key,{geo:o.geometry,mat:o.material,near,matrices:[]});
+      batches.get(key).matrices.push(o.matrixWorld.clone());
+    });
+    temp.remove(g);reserve(x,z,radius+.35);
+    if(near)nearCount++;else farCount++;
+    return true;
+  }
+  // Small grass verges and parks near the player get more dense, mixed landscaping.
+  // Shuffle candidates to avoid obvious repeated rows and spatial bias.
+  const nearCandidates=[],farCandidates=[];
+  for(let z=-224;z<=66;z+=4.8)for(let x=-143;x<=143;x+=4.8)
+    nearCandidates.push([x+(random()-.5)*3.5,z+(random()-.5)*3.5]);
+  for(let z=-490;z<=320;z+=13)for(let x=-408;x<=408;x+=13) {
+    if(Math.abs(x)<=145&&z>=-225&&z<=66)continue;
+    if(Math.hypot(x,z)>440)continue;
+    farCandidates.push([x+(random()-.5)*9,z+(random()-.5)*9]);
+  }
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+  shuffle(nearCandidates);shuffle(farCandidates);
+  for(const [x,z] of nearCandidates) {
+    if(nearCount>=210)break;
+    const isTree=random()<.43;
+    if(!plant(x,z,isTree?.67+random()*.43:.45+random()*.47,isTree,true)&&isTree)
+      plant(x,z,.42+random()*.33,false,true);
+  }
+  for(const [x,z] of farCandidates) {
+    if(farCount>=170)break;
+    const isTree=random()<.70;
+    plant(x,z,isTree?1.0+random()*.55:.65+random()*.38,isTree,false);
+  }
+  // Instance all additional vegetation by geometry/material, rather than adding
+  // hundreds of separate draw calls. Nearby plants cast shadows; far ones don't.
+  for(const {geo,mat,near,matrices} of batches.values()) {
+    const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
+    matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;
+    mesh.castShadow=near;mesh.receiveShadow=true;mesh.computeBoundingSphere();
+    v17Outskirts.add(mesh);
+  }
+  console.log(`V32 landscaping: ${nearCount} near and ${farCount} distant additional plants.`);
+}
+
 function v17BuildOutskirts(level) {
   v17ClearOutskirts();
 
   v17CreateRoadNetwork();
   v17CreateSkyline(level);
+  v32Landscape(level);
 
   v17UpdateAtmosphere(level);
 }
