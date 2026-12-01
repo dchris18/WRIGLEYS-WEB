@@ -575,10 +575,10 @@ function wallAdvertisement(b) {
     advertisementGroup,
     ad,
     Math.min(w - 1.3, 9.5),
-    Math.min(h * .5, 5.5),
+    Math.min(h * .5, 5.5, h - 3.8),
     x,
-    h * .58 + .38,
-    z + d / 2 + .12,
+    Math.min(h - Math.min(h * .5, 5.5, h - 3.8) / 2 - .25, Math.max(h * .58, 3.35 + Math.min(h * .5, 5.5, h - 3.8) / 2)) + .38,
+    z + d / 2 + .40,
     0
   );
 }
@@ -1063,7 +1063,7 @@ function building(
       // Additional rear-facing windows on
       // buildings beside the player.
 
-      if (options.nearPlayer) {
+      {
         frontGlass.push([
           xx,
           yy,
@@ -1289,6 +1289,54 @@ function building(
             yy - .45,
             -d / 2 - 1.08
           );
+        }
+      }
+    }
+  }
+
+  // Player-facing street facade (+Z). Preserve the original opposite facade.
+  const face = d / 2;
+  const storefront = kind === 'shop' || kind === 'cafe';
+  const doorWidth = storefront ? 1.5 : 1.65;
+  const doorMat = M.navy;
+  box(g, doorWidth + .25, 2.65, .16, M.cream, 0, 1.33, face + .10);
+  box(g, doorWidth, 2.42, .17, doorMat, 0, 1.22, face + .20);
+  box(g, doorWidth - .28, 1.25, .06, M.glass, 0, 1.68, face + .30);
+  box(g, .08, .24, .09, M.metal, doorWidth * .34, 1.08, face + .33);
+  if (storefront) {
+    const pane = (w - doorWidth - 1.2) / 2;
+    for (const side of [-1, 1]) {
+      const px = side * (doorWidth / 2 + .22 + pane / 2);
+      box(g, pane + .12, 2.15, .15, M.cream, px, 1.28, face + .11);
+      box(g, pane - .12, 1.88, .16, M.glass, px, 1.28, face + .21);
+      box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
+    }
+    const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
+    for (let i = 0; i < stripes; i++) {
+      const px = -aw / 2 + (i + .5) * aw / stripes;
+      const cloth = i % 2 ? trim : M.white;
+      const canopy = box(g, aw / stripes + .015, .12, 1.65, cloth, px, 2.91, face + .82, .015);
+      canopy.rotation.x = .17;
+      box(g, aw / stripes + .015, .22, .09, cloth, px, 2.67, face + 1.63, .015);
+    }
+  } else {
+    box(g, 2.35, .17, .65, M.cream, 0, 2.72, face + .32);
+    for (const side of [-1, 1]) {
+      box(g, 1.15, 1.45, .13, M.glass, side * w * .29, 1.55, face + .10);
+      box(g, 1.4, .12, .28, M.cream, side * w * .29, .77, face + .16);
+    }
+    if (kind === 'apartment') {
+      // Keep balconies outside the central billboard zone.
+      const bw = Math.min(2.5, w * .25);
+      for (let f = 1; f < floors; f += 2) {
+        const yy = 3.3 + f * 3.2;
+        if (yy + .3 > h) break;
+        for (const side of [-1, 1]) {
+          const px = side * (w / 2 - bw / 2 - .25);
+          if (Math.abs(px) - bw / 2 < Math.min(w - 1.3, 9.5) / 2 + .15 && Math.abs(yy - h * .58) < 4) continue;
+          box(g, bw, .14, .95, M.cream, px, yy - .95, face + .48);
+          box(g, bw, .08, .08, M.metal, px, yy + .02, face + .92);
+          for (const a of [-.43, 0, .43]) box(g, .065, .92, .065, M.metal, px + a * bw, yy - .46, face + .92);
         }
       }
     }
