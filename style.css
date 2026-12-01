@@ -547,3 +547,21 @@ button:disabled {
 #powerHud .powerTrack {
   border-color: #174b45;
 }
+
+/* WRIGLEY'S SPIT POWER BAR */
+
+#powerFill {
+  background: linear-gradient(
+    90deg,
+    #174b45 0%,
+    #4a7567 30%,
+    #b3cea5 50%,
+    #ee4145 80%,
+    #90192a 100%
+  );
+}
+
+#powerHud .powerTrack {
+  background: #d8e2c8;
+  border-color: #174b45;
+}
