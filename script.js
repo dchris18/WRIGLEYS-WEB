@@ -4401,3 +4401,749 @@ hud();
 animate();
 
 preloadAdvertisements();
+
+
+// ============================================================
+// GUM SPIT V17
+// EXTENDED CITY, CONNECTED ROADS AND UPDATED COLORS
+// ============================================================
+
+const V17_GRASS = '#b3cea5';
+const V17_RED = '#ee4145';
+
+// ============================================================
+// UPDATED MATERIALS
+// ============================================================
+
+M.grass.color.set(V17_GRASS);
+M.grass2.color.set(V17_GRASS);
+
+const v17BinRed = new THREE.MeshStandardMaterial({
+  color: V17_RED,
+  roughness: .8
+});
+
+const v17BinDarkRed = new THREE.MeshStandardMaterial({
+  color: V17_RED,
+  roughness: .9
+});
+
+// ============================================================
+// EXTENDED CITY GROUP
+// ============================================================
+
+const v17Outskirts = new THREE.Group();
+
+scene.add(v17Outskirts);
+
+const v17Ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(6000, 6000),
+  M.grass
+);
+
+v17Ground.rotation.x = -Math.PI / 2;
+v17Ground.position.y = -.53;
+v17Ground.receiveShadow = true;
+
+scene.add(v17Ground);
+
+// ============================================================
+// DISTANT BUILDING MATERIALS
+// ============================================================
+
+const v17Palette = [
+  '#174b45',
+  '#d8e2c8',
+  '#4a7567',
+  '#fffdf1',
+  '#ee4145',
+  '#90192a'
+];
+
+const v17DistantMaterials = v17Palette.map(color =>
+  new THREE.MeshStandardMaterial({
+    color,
+    roughness: 1
+  })
+);
+
+const v17RoofMaterials = v17Palette.map(color =>
+  new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color).multiplyScalar(.78),
+    roughness: 1
+  })
+);
+
+const v17WindowMaterial =
+  new THREE.MeshStandardMaterial({
+    color: '#779c9b',
+    roughness: .8
+  });
+
+const v17LitWindowMaterial =
+  new THREE.MeshStandardMaterial({
+    color: '#e8d7a5',
+    roughness: 1
+  });
+
+// ============================================================
+// SHARED GEOMETRY
+// ============================================================
+
+const v17CubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+const v17BuildingRecords = [];
+
+function v17AddBox(
+  parent,
+  w, h, d,
+  material,
+  x, y, z
+) {
+  const mesh = new THREE.Mesh(
+    v17CubeGeometry,
+    material
+  );
+
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y, z);
+
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+
+  parent.add(mesh);
+
+  return mesh;
+}
+
+// ============================================================
+// CLEAN UP PREVIOUS OUTSKIRTS
+// ============================================================
+
+function v17ClearOutskirts() {
+  v17Outskirts.traverse(object => {
+    if (object.isInstancedMesh) {
+      object.dispose();
+    }
+  });
+
+  v17Outskirts.clear();
+  v17BuildingRecords.length = 0;
+}
+
+// ============================================================
+// OUTER ROAD NETWORK
+// ============================================================
+
+function v17HorizontalRoad(z, startX, endX) {
+  const length = endX - startX;
+
+  v17AddBox(
+    v17Outskirts,
+    length, .12, 14,
+    M.road,
+    (startX + endX) / 2,
+    .025,
+    z
+  );
+}
+
+function v17VerticalRoad(x, startZ, endZ) {
+  const length = endZ - startZ;
+
+  v17AddBox(
+    v17Outskirts,
+    13, .12, length,
+    M.road,
+    x,
+    .027,
+    (startZ + endZ) / 2
+  );
+}
+
+// ============================================================
+// INSTANCED MESH HELPER
+// ============================================================
+
+function v17Instances(material, records) {
+  if (!records.length) return;
+
+  const mesh = new THREE.InstancedMesh(
+    v17CubeGeometry,
+    material,
+    records.length
+  );
+
+  const dummy = new THREE.Object3D();
+
+  records.forEach((record, i) => {
+    dummy.position.set(
+      record.x,
+      record.y,
+      record.z
+    );
+
+    dummy.scale.set(
+      record.w,
+      record.h,
+      record.d
+    );
+
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+
+  mesh.instanceMatrix.needsUpdate = true;
+
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+
+  v17Outskirts.add(mesh);
+}
+
+// ============================================================
+// BUILDING COLOR SELECTION
+// ============================================================
+
+function v17ChooseColor(x, z, w, d, random) {
+  const excluded = new Set();
+
+  const allBuildings = [
+    ...placedBuildings,
+    ...v17BuildingRecords
+  ];
+
+  for (const b of allBuildings) {
+    const gapX =
+      Math.abs(x - b.x) -
+      (w + b.w) / 2;
+
+    const gapZ =
+      Math.abs(z - b.z) -
+      (d + b.d) / 2;
+
+    if (gapX < 4 && gapZ < 4) {
+      excluded.add(b.colorIndex);
+    }
+  }
+
+  const available = v17Palette
+    .map((_, i) => i)
+    .filter(i => !excluded.has(i));
+
+  if (!available.length) {
+    return null;
+  }
+
+  return available[
+    Math.floor(random() * available.length)
+  ];
+}
+
+// ============================================================
+// PREVENT BUILDINGS FROM OVERLAPPING
+// ============================================================
+
+function v17CanPlaceBuilding(x, z, w, d) {
+  const allBuildings = [
+    ...placedBuildings,
+    ...v17BuildingRecords
+  ];
+
+  for (const b of allBuildings) {
+    const overlapX =
+      Math.abs(x - b.x) <
+      (w + b.w) / 2 + 1;
+
+    const overlapZ =
+      Math.abs(z - b.z) <
+      (d + b.d) / 2 + 1;
+
+    if (overlapX && overlapZ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// ============================================================
+// DISTANT BUILDING GENERATION
+// ============================================================
+
+function v17CreateSkyline(level) {
+  const random = rng(816271 + level * 8191);
+
+  const walls = Array.from(
+    { length: 6 },
+    () => []
+  );
+
+  const roofs = Array.from(
+    { length: 6 },
+    () => []
+  );
+
+  const windows = [];
+  const litWindows = [];
+  const sidewalks = [];
+
+  function addBuilding(x, z, w, d, h, detailed) {
+    if (!v17CanPlaceBuilding(x, z, w, d)) {
+      return;
+    }
+
+    const colorIndex = v17ChooseColor(
+      x, z, w, d, random
+    );
+
+    if (colorIndex === null) return;
+
+    v17BuildingRecords.push({
+      x,
+      z,
+      w,
+      d,
+      h,
+      colorIndex
+    });
+
+    walls[colorIndex].push({
+      x,
+      y: .38 + h / 2,
+      z,
+      w,
+      h,
+      d
+    });
+
+    roofs[colorIndex].push({
+      x,
+      y: h + .58,
+      z,
+      w: w + .5,
+      h: .4,
+      d: d + .5
+    });
+
+    // Rooftop utility structures.
+
+    if (random() < .6) {
+      roofs[colorIndex].push({
+        x: x + w * .18,
+        y: h + 1.2,
+        z: z + d * .15,
+        w: 2.8,
+        h: 1.2,
+        d: 2.6
+      });
+    }
+
+    // Preserve detailed windows on the nearer outskirts.
+    // Faraway buildings use fewer windows for performance.
+
+    const floorSpacing = detailed ? 3.2 : 4.8;
+    const windowSpacing = detailed ? 2.7 : 4.4;
+
+    const rows = Math.max(
+      1,
+      Math.floor((h - 2) / floorSpacing)
+    );
+
+    const columns = Math.max(
+      2,
+      Math.floor(w / windowSpacing)
+    );
+
+    const sideColumns = Math.max(
+      2,
+      Math.floor(d / windowSpacing)
+    );
+
+    for (let row = 0; row < rows; row++) {
+      const y = 3.2 + row * floorSpacing;
+
+      if (y > h - .7) break;
+
+      for (let col = 0; col < columns; col++) {
+        const xx =
+          x - w / 2 +
+          (col + .5) * w / columns;
+
+        for (const side of [-1, 1]) {
+          const list =
+            random() < .12
+              ? litWindows
+              : windows;
+
+          list.push({
+            x: xx,
+            y,
+            z: z + side * (d / 2 + .065),
+            w: detailed ? 1.25 : 1.8,
+            h: detailed ? 1.55 : 2,
+            d: .13
+          });
+        }
+      }
+
+      for (let col = 0; col < sideColumns; col++) {
+        const zz =
+          z - d / 2 +
+          (col + .5) * d / sideColumns;
+
+        for (const side of [-1, 1]) {
+          const list =
+            random() < .12
+              ? litWindows
+              : windows;
+
+          list.push({
+            x: x + side * (w / 2 + .065),
+            y,
+            z: zz,
+            w: .13,
+            h: detailed ? 1.55 : 2,
+            d: detailed ? 1.25 : 1.8
+          });
+        }
+      }
+    }
+  }
+
+  // ==========================================================
+  // OUTER CITY GRID
+  // ==========================================================
+
+  const xBlocks = [
+    -408, -360, -312, -264,
+    -216, -168, -120, -72,
+    -24, 24, 72, 120,
+    168, 216, 264, 312,
+    360, 408
+  ];
+
+  const zBlocks = [
+    320, 272, 224, 176,
+    128, 80, 32,
+    -10, -58, -106,
+    -154, -202, -250,
+    -298, -346, -394,
+    -442, -490
+  ];
+
+  for (const x of xBlocks) {
+    for (const z of zBlocks) {
+
+      // Do not replace or cover the original playable city.
+
+      const insideOriginalCity =
+        Math.abs(x) <= 145 &&
+        z >= -215 &&
+        z <= 65;
+
+      if (insideOriginalCity) continue;
+
+      const distance = Math.hypot(x, z);
+
+      const detailed = distance < 290;
+
+      // Occasional open areas prevent a monotonous skyline.
+
+      if (random() < .045) continue;
+
+      sidewalks.push({
+        x,
+        y: .17,
+        z,
+        w: 33,
+        h: .34,
+        d: 33
+      });
+
+      const growth =
+        (level - 1) *
+        (detailed ? 1.6 : 1.15);
+
+      const count =
+        detailed && random() < .65
+          ? 2
+          : 1;
+
+      for (let i = 0; i < count; i++) {
+        const w =
+          count === 2
+            ? 13
+            : 22 + random() * 6;
+
+        const d = 20 + random() * 8;
+
+        const px =
+          x +
+          (i - (count - 1) / 2) * 15;
+
+        const h =
+          10 +
+          random() * 23 +
+          growth;
+
+        addBuilding(
+          px,
+          z,
+          w,
+          d,
+          h,
+          detailed
+        );
+      }
+    }
+  }
+
+  // Fill the empty spaces immediately outside the
+  // original left and right edges.
+
+  for (const side of [-1, 1]) {
+    for (let z = -190; z <= 50; z += 48) {
+      addBuilding(
+        side * 147,
+        z,
+        14,
+        22,
+        12 +
+          random() * 15 +
+          (level - 1) * 2.4,
+        true
+      );
+    }
+  }
+
+  // Build all distant structures using instancing.
+  // This reduces the number of rendering draw calls.
+
+  for (let i = 0; i < 6; i++) {
+    v17Instances(
+      v17DistantMaterials[i],
+      walls[i]
+    );
+
+    v17Instances(
+      v17RoofMaterials[i],
+      roofs[i]
+    );
+  }
+
+  v17Instances(
+    M.walk,
+    sidewalks
+  );
+
+  v17Instances(
+    v17WindowMaterial,
+    windows
+  );
+
+  v17Instances(
+    v17LitWindowMaterial,
+    litWindows
+  );
+}
+
+// ============================================================
+// CONNECT THE ORIGINAL STREETS TO THE OUTSKIRTS
+// ============================================================
+
+function v17CreateRoadNetwork() {
+  const left = -432;
+  const right = 432;
+
+  const front = -514;
+  const back = 344;
+
+  // Extend the existing horizontal streets.
+
+  for (const z of [-34, -82, -130, 55]) {
+    v17HorizontalRoad(z, left, -149);
+    v17HorizontalRoad(z, 149, right);
+  }
+
+  // Continue the original vertical streets.
+
+  for (const x of [-96, -48, 0, 48, 96]) {
+    v17VerticalRoad(x, front, -222);
+  }
+
+  // Outer streets running vertically.
+
+  for (let x = -432; x <= 432; x += 48) {
+    if (Math.abs(x) >= 144) {
+      v17VerticalRoad(x, front, back);
+    } else {
+      v17VerticalRoad(x, front, -222);
+      v17VerticalRoad(x, 65, back);
+    }
+  }
+
+  // Outer streets running horizontally.
+
+  const horizontalRoads = [
+    -514, -466, -418,
+    -370, -322, -274,
+    -226, 104, 152,
+    200, 248, 296, 344
+  ];
+
+  for (const z of horizontalRoads) {
+    v17HorizontalRoad(z, left, right);
+  }
+
+  // Additional connecting streets on the outer edges.
+
+  for (const z of [-178, -130, -82, -34, 55]) {
+    v17HorizontalRoad(z, left, -144);
+    v17HorizontalRoad(z, 144, right);
+  }
+
+  // Outer perimeter streets connect into a continuous loop.
+
+  v17HorizontalRoad(front, left, right);
+  v17HorizontalRoad(back, left, right);
+
+  v17VerticalRoad(left, front, back);
+  v17VerticalRoad(right, front, back);
+
+  // Road markings are instanced for performance.
+
+  const markings = [];
+
+  for (const z of horizontalRoads) {
+    for (let x = left + 9; x < right; x += 12) {
+      if (Math.abs(x % 48) < 7) continue;
+
+      markings.push({
+        x,
+        y: .105,
+        z,
+        w: 3.6,
+        h: .02,
+        d: .16
+      });
+    }
+  }
+
+  for (let x = -432; x <= 432; x += 48) {
+    for (let z = front + 9; z < back; z += 12) {
+      if (
+        Math.abs(x) < 144 &&
+        z > -222 &&
+        z < 65
+      ) continue;
+
+      markings.push({
+        x,
+        y: .105,
+        z,
+        w: .16,
+        h: .02,
+        d: 3.6
+      });
+    }
+  }
+
+  v17Instances(
+    M.line,
+    markings
+  );
+}
+
+// ============================================================
+// RED TRASH CAN
+// ============================================================
+
+function v17RecolorTrashCan() {
+  bin.traverse(object => {
+    if (!object.isMesh) return;
+
+    // Preserve the dark interior and cream rim.
+
+    if (object.material === M.teal) {
+      object.material = v17BinRed;
+    }
+
+    if (object.material === M.leaf3) {
+      object.material = v17BinDarkRed;
+    }
+
+    if (object.name === 'glow') {
+      object.material.color.set(V17_RED);
+    }
+  });
+}
+
+// ============================================================
+// ATMOSPHERIC DISTANCE
+// ============================================================
+
+function v17UpdateAtmosphere(level) {
+  const elevation = 12 + (level - 1) * 6;
+
+  // Distant buildings gradually blend into the sky.
+  // The far clipping plane stays beyond the visible skyline.
+
+  scene.fog = new THREE.Fog(
+    '#91c3bf',
+    150 + elevation * .25,
+    490 + elevation * .7
+  );
+
+  camera.far = Math.max(
+    1800,
+    elevation + 1400
+  );
+
+  camera.updateProjectionMatrix();
+}
+
+// ============================================================
+// GENERATE THE COMPLETE EXTENDED CITY
+// ============================================================
+
+function v17BuildOutskirts(level) {
+  v17ClearOutskirts();
+
+  v17CreateRoadNetwork();
+  v17CreateSkyline(level);
+
+  v17UpdateAtmosphere(level);
+}
+
+// ============================================================
+// CONNECT V17 TO THE EXISTING GAME
+// ============================================================
+
+const v17OriginalCreateCity = createCity;
+const v17OriginalMakeBin = makeBin;
+
+createCity = function(level) {
+  v17OriginalCreateCity(level);
+
+  v17BuildOutskirts(level);
+};
+
+makeBin = function() {
+  v17OriginalMakeBin();
+
+  v17RecolorTrashCan();
+};
+
+// ============================================================
+// APPLY V17 TO THE CURRENT START SCREEN
+// ============================================================
+
+v17BuildOutskirts(floor);
+v17RecolorTrashCan();
+
+console.log(
+  'GUM SPIT V17 loaded: extended city, connected streets, red accents and updated grass.'
+);
