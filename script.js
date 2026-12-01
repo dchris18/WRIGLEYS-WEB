@@ -4443,8 +4443,8 @@ for (let i = 0; i < 12; i++) {
 const mountainGroup = new THREE.Group();
 scene.add(mountainGroup);
 function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
-  const profile = [0.10,.18,.35,.29,.53,1,.62,.42,.51,.22,.14,.09];
-  const summits = [1,.72,.91,.63,1.08,.81];
+  const profile = [0.10,.16,.24,.39,.65,1,.67,.43,.28,.19,.12,.08];
+  const summits = [1,.66,.88,.57,1.04,.72];
   const count = profile.length * summits.length;
   const positions=[], colors=[];
   const rock=new THREE.Color(baseColor), snow=new THREE.Color('#fffdf1');
@@ -4453,24 +4453,26 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
   for(let i=0;i<=count;i++) {
     const k=i%count, sector=Math.floor(k/profile.length), j=k%profile.length;
     const t=k/count*Math.PI*2+phase;
-    const shoulder = (sector % 2 === 0 && j === 8) ? .79 : profile[j];
-    const h=22+amplitude*summits[sector]*shoulder;
-    const snowFraction=.73+.08*Math.sin(k*2.7);
+    const peak=amplitude*summits[sector];
+    const h=22+peak*profile[j];
+    const snowline=22+peak*(.69+.045*Math.sin(k*2.7));
+    const snowY=Math.min(h,snowline);
     const ridgeR=radius+25*Math.sin(k*1.7);
     const point=(r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+    const f=snowY/h;
     rows.push([point(radius-190,-5),point(radius-105,h*.35),
-      point(ridgeR-35,h*snowFraction),point(ridgeR,h)]);
+      point(THREE.MathUtils.lerp(radius-105,ridgeR,(f-.35)/.65),snowY),point(ridgeR,h)]);
   }
   function tri(a,b,c,color){
     for(const v of [a,b,c]){positions.push(...v);colors.push(color.r,color.g,color.b);}
   }
   for(let i=0;i<count;i++) for(let j=0;j<3;j++) {
     const a=rows[i][j], b=rows[i+1][j], c=rows[i][j+1], d=rows[i+1][j+1];
-    const isSnow=snowy && j===2 && Math.max(c[1],d[1])>amplitude*.48;
+    const isSnow=snowy && j===2;
     const color=(isSnow?snow:rock).clone();
-    const shade=.91+.10*Math.sin(i*2.1+j);
-    const c1=color.clone().multiplyScalar(isSnow?1:shade).lerp(mist,haze+(j===0?.13:0));
-    const c2=color.clone().multiplyScalar(isSnow?.98:shade*.90).lerp(mist,haze+(j===0?.13:0));
+    const shade=.94+.065*Math.sin(i*2.1+j);
+    const c1=color.clone().multiplyScalar(isSnow?1:shade).lerp(mist,haze+(j===0?.10:0));
+    const c2=color.clone().multiplyScalar(isSnow?.98:shade*.94).lerp(mist,haze+(j===0?.10:0));
     tri(a,b,c,c1);tri(b,d,c,c2);
   }
   const geo=new THREE.BufferGeometry();
@@ -4480,9 +4482,9 @@ function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
     vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
   })));
 }
-alpineRange(1320,.36,470,'#a9bfae',.56,true);
+alpineRange(1320,.62,480,'#68877b',.20,false);
 alpineRange(1050,.10,460,'#a9bfae',.32,true);
-alpineRange(850,.17,178,'#78978a',.28,true);
+alpineRange(850,.17,145,'#78978a',.28,false);
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
