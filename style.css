@@ -515,3 +515,35 @@ button:disabled {
     font-size: 9px;
   }
 }
+
+/* WRIGLEY'S IN-GAME HUD COLORS */
+
+#hud .stat,
+#shots,
+#powerHud,
+#aimStatus,
+#message {
+  background: #fffdf1;
+  color: #174b45;
+  border: 2px solid #174b45;
+  box-shadow: 4px 5px 0 #4a7567;
+}
+
+/* All in-game panel typography */
+
+#hud .stat b,
+#shots,
+#powerHud .powerHeading,
+#powerText,
+#powerHud .hint,
+#aimHint,
+#aimStatus,
+#message {
+  color: #174b45;
+}
+
+/* Power meter outline */
+
+#powerHud .powerTrack {
+  border-color: #174b45;
+}
