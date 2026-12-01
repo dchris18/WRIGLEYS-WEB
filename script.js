@@ -4620,48 +4620,89 @@ for (let i = 0; i < 12; i++) {
     speed:.0056+cloudRandom()*.0084});
 }
 
-// V31: restore V21 angular mountains and snowcaps at V30 peak heights.
+// V33: angular mountains with staggered snowcaps and faint distant range.
 const mountainGroup = new THREE.Group();
 scene.add(mountainGroup);
-function alpineRange(radius, phase, amplitude, baseColor, haze, snowy) {
-  const profile = [0.10,.18,.35,.25,.53,1,.62,.42,.51,.22,.14,.09];
-  const summits = [1,.72,.91,.63,1.08,.81];
+function alpineRange(radius, phase, amplitude, baseColor, haze, snowy, opts = {}) {
+  const profile = opts.profile || [0.08,.16,.26,.44,.72,1,.82,.58,.38,.22,.12,.07];
+  const summits = opts.summits || [1,.68,.92,.57,1.08,.76];
   const count = profile.length * summits.length;
   const positions=[], colors=[];
-  const rock=new THREE.Color(baseColor), snow=new THREE.Color('#fffdf1');
-  const mist=new THREE.Color('#f2e8d2');
+  const rock=new THREE.Color(baseColor), snow=new THREE.Color(opts.snowColor || '#fffdf1');
+  const mist=new THREE.Color(opts.mistColor || '#f2e8d2');
   const rows=[];
+  const radialWobble = opts.radialWobble || 36;
+  const shoulderInset = opts.shoulderInset || 42;
+  const baseInsetA = opts.baseInsetA || 205;
+  const baseInsetB = opts.baseInsetB || 112;
+  const baseDip = opts.baseDip || -5;
   for(let i=0;i<=count;i++) {
     const k=i%count, sector=Math.floor(k/profile.length), j=k%profile.length;
     const t=k/count*Math.PI*2+phase;
-    const h=22+amplitude*summits[sector]*profile[j];
-    const snowFraction=.68+.08*Math.sin(k*2.7);
-    const ridgeR=radius+25*Math.sin(k*1.7);
+    const summitScale=summits[sector];
+    const h=22+amplitude*summitScale*profile[j];
+    const shoulderLift=.52 + .06*Math.sin(k*1.3+.8);
+    const ridgeR=radius+radialWobble*Math.sin(k*1.45)+12*Math.sin(k*3.1);
     const point=(r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];
-    rows.push([point(radius-190,-5),point(radius-105,h*.35),
-      point(ridgeR-35,h*snowFraction),point(ridgeR,h)]);
+    rows.push([
+      point(radius-baseInsetA,baseDip),
+      point(radius-baseInsetB,h*.26),
+      point(ridgeR-shoulderInset,h*shoulderLift),
+      point(ridgeR,h)
+    ]);
   }
-  function tri(a,b,c,color){
-    for(const v of [a,b,c]){positions.push(...v);colors.push(color.r,color.g,color.b);}
+  function clamp01(v){ return Math.max(0,Math.min(1,v)); }
+  function vertexColor(v, i, j) {
+    const y = v[1];
+    const ridgeMix = i / count;
+    const shade = (.92 + .09*Math.sin(i*2.11+j*.8));
+    let color = rock.clone().multiplyScalar(j===0 ? shade*.92 : shade);
+    if (snowy) {
+      const ridgeNoise =
+        .07*Math.sin(i*1.87 + j*.73) +
+        .05*Math.sin(i*4.27 - j*1.31) +
+        .03*Math.cos(i*0.71 + j*2.4);
+      const summitBias = j===3 ? -.09 : (j===2 ? -.03 : .12);
+      const snowStart = amplitude * (0.67 + ridgeNoise + summitBias);
+      let snowAmt = clamp01((y - snowStart) / (amplitude * .18));
+      const spill = (j>=2 && Math.sin(i*1.55 + j*2.2) > .72) ? .26 : 0;
+      snowAmt = clamp01(snowAmt + spill);
+      color.lerp(snow, snowAmt);
+    }
+    const hazeBoost = haze + (j===0 ? .14 : j===1 ? .06 : 0);
+    color.lerp(mist, hazeBoost);
+    return color;
+  }
+  function tri(a,b,c,ca,cb,cc){
+    for(const [v,col] of [[a,ca],[b,cb],[c,cc]]){
+      positions.push(...v); colors.push(col.r,col.g,col.b);
+    }
   }
   for(let i=0;i<count;i++) for(let j=0;j<3;j++) {
     const a=rows[i][j], b=rows[i+1][j], c=rows[i][j+1], d=rows[i+1][j+1];
-    const isSnow=snowy && j===2 && Math.min(c[1],d[1])>amplitude*.48;
-    const color=(isSnow?snow:rock).clone();
-    const shade=.91+.10*Math.sin(i*2.1+j);
-    const c1=color.clone().multiplyScalar(isSnow?1:shade).lerp(mist,haze+(j===0?.13:0));
-    const c2=color.clone().multiplyScalar(isSnow?.98:shade*.90).lerp(mist,haze+(j===0?.13:0));
-    tri(a,b,c,c1);tri(b,d,c,c2);
+    const ca=vertexColor(a,i,j), cb=vertexColor(b,i+1,j);
+    const cc=vertexColor(c,i,j+1), cd=vertexColor(d,i+1,j+1);
+    tri(a,b,c,ca,cb,cc); tri(b,d,c,cb,cd,cc);
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
   mountainGroup.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
     vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false
   })));
 }
-alpineRange(1050,.10,460*1.04/1.08,'#a9bfae',.32,true);
-alpineRange(850,.17,145*1.04/1.08,'#78978a',.28,false);
+// Front range: same dramatic height, staggered snow only around peaks and some upper slopes.
+alpineRange(1050,.10,460*1.04/1.08,'#a9bfae',.32,true,{
+  radialWobble:34, shoulderInset:40, baseInsetA:210, baseInsetB:116
+});
+// Distant range: darker, simpler, seen through gaps behind the main peaks.
+alpineRange(1320,.26,175*1.04/1.08,'#6e867d',.46,false,{
+  profile:[.10,.22,.40,.68,1,.72,.36,.18,.09],
+  summits:[.82,.58,.76,.51,.88],
+  radialWobble:22, shoulderInset:34, baseInsetA:230, baseInsetB:138, baseDip:18,
+  mistColor:'#d7d5c7'
+});
 
 // Static, very faint print grain; affects the 3D canvas only.
 const grainCanvas = document.createElement('canvas');
