@@ -1862,6 +1862,59 @@ function car(x,z,m,dir=1) {
 }
 
 // ============================================================
+// V47: open-top municipal garbage truck, integrated with traffic.
+function garbageTruck(z, dir) {
+  const g = new THREE.Group(); city.add(g);
+  const paint = mat('#92a58f'), inside = mat('#596b58');
+  const L=7.1, W=2.45, w=W/2, radius=.53;
+  const part=(l,h,d,m,x,y,z,r=.035)=>box(g,l,h,d,m,x,y,z,r);
+  const rect=(a,b,c)=>[[a,-c],[b,-c],[b,c],[a,c]];
+  part(6.85,.38,1.85,carRubber,0,.76,0);
+  part(2.25,1.05,W,paint,2.28,1.35,0);
+  carPrism(g,rect(1.15,3.39,w-.025),rect(1.25,3.02,w-.12),1.83,3.12,paint);
+  carQuad(g,[[3.37,1.94,-1.04],[3.37,1.94,1.04],[3.05,3.02,1.04],[3.05,3.02,-1.04]],carGlass);
+  for(const side of [-1,1]) {
+    carQuad(g,[[1.42,1.95,side*1.22],[3.23,1.95,side*1.22],[2.93,2.98,side*1.13],[1.42,2.98,side*1.13]],carGlass);
+    part(.28,.09,.04,carRubber,1.5,1.75,side*1.24);
+    part(.23,.28,.24,carRubber,3.05,2.15,side*1.35);
+    // Separate walls leave the hopper genuinely open from above.
+    part(4.30,2.15,.16,paint,-1.05,2.05,side*1.12);
+    part(4.35,.13,.24,paint,-1.05,3.17,side*1.12);
+    part(3.9,.10,.08,paint,-1.05,1.30,side*1.23);
+    part(.07,.23,.43,carLights,3.43,1.12,side*.83);
+    part(.07,.22,.35,carTail,-3.53,1.02,side*.85);
+  }
+  part(4.25,.20,2.15,inside,-1.05,1.05,0);
+  part(.18,2.15,2.25,paint,1.05,2.05,0);
+  const tail=part(.20,2.27,2.25,paint,-3.24,2.05,0); tail.rotation.z=-.20;
+  part(.20,.16,2.42,paint,-3.01,3.17,0);
+  part(.22,.30,2.48,carRubber,3.45,.77,0);
+  part(.22,.30,2.48,carRubber,-3.48,.77,0);
+  part(.06,.32,1.28,carRubber,3.43,1.48,0);
+  for(let i=0;i<3;i++)part(.07,.045,1.19,carChrome,3.47,1.38+i*.10,0);
+  const logoTexture=textureLoader.load('./Icons/icon_high_quality_transparent.png');
+  logoTexture.colorSpace=THREE.SRGBColorSpace;
+  const logoMat=new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,alphaTest:.08,depthWrite:false,side:THREE.FrontSide});
+  for(const side of [-1,1]) {
+    const logo=new THREE.Mesh(new THREE.PlaneGeometry(1.36,1.36),logoMat);
+    logo.position.set(-1.05,2.13,side*1.207); logo.rotation.y=side===1?0:Math.PI; g.add(logo);
+  }
+  const wheels=[];
+  for(const x of [-2.35,-1.32,2.35])for(const side of [-1,1]) {
+    const pivot=new THREE.Group();pivot.position.set(x,radius,side*1.10);g.add(pivot);
+    const tire=cyl(pivot,radius,radius,.34,carRubber,0,0,0,12);tire.rotation.x=Math.PI/2;
+    const hub=cyl(pivot,.29,.29,.035,carChrome,0,0,side*.185,10);hub.rotation.x=Math.PI/2;
+    wheels.push(pivot);
+  }
+  // Replace a regular car's lane slot, keeping the same traffic density.
+  const laneIndex=cars.filter(c=>c.dir===dir).length;
+  const count=dir===1?6:7;
+  const u=(laneIndex+.5)*trafficLength/count;
+  g.position.set(dir*(u-trafficLength/2),.10,z);g.rotation.y=dir<0?Math.PI:0;
+  const cruise=3.35;
+  cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise});
+}
+
 // FULL CITY GENERATION
 // ============================================================
 
@@ -2108,6 +2161,11 @@ function createCity(level) {
   // Original moving traffic.
 
   for (let i = 0; i < 13; i++) {
+    if ((level - 1) % 3 === 0 && i === 6) {
+      for (let k=0;k<5;k++) rand();
+      garbageTruck(-38, -1);
+      continue;
+    }
     car(
       -135 + rand() * 270,
       i % 2 ? -30 : -38,
@@ -5762,7 +5820,3 @@ for (const side of [-1,1]) {
  #startScreen #startButton:hover:not(:disabled),#resultScreen #resultButton:hover:not(:disabled){transform:translate(-50%,-2px);}
  `;document.head.append(style);
 }
-
-
-
-
