@@ -2515,7 +2515,8 @@ let wind = 0;
 let height = 12;
 let state = 'idle';
 let intro = 0;
-const INTRO_DURATION = 2000;
+const INTRO_DURATION = 2500;
+const INTRO_GIF_DURATION = 2000;
 const INTRO_GIF = './videos/Wrigleys_lighting_corrected.gif';
 const introPreload = new Image();
 introPreload.src = INTRO_GIF;
@@ -2525,7 +2526,7 @@ function showIntroGif() {
   introImage?.remove();
   const img = document.createElement('img');
   img.alt = '';
-  img.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(65vw,680px);height:auto;max-height:75%;object-fit:contain;z-index:4;pointer-events:none;';
+  img.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;max-height:88%;object-fit:contain;z-index:4;pointer-events:none;';
   img.onerror = () => img.remove();
   introImage = img;
   $('game').appendChild(img);
@@ -2823,7 +2824,9 @@ function makeBin() {
     ),
 
     new THREE.MeshBasicMaterial({
-      color: 0xffd886
+      color: 0xffd886,
+      transparent: true,
+      opacity: 0.9
     })
   );
 
@@ -3998,6 +4001,7 @@ $('startButton').addEventListener(
 function updateIntro(dt) {
   if (state !== 'intro') return;
   intro = (performance.now() - introStartedAt) / 1000;
+  if (introImage && intro * 1000 >= INTRO_GIF_DURATION) hideIntroGif();
   const p = Math.min(1, intro * 1000 / INTRO_DURATION);
   const t = ease(p);
   camera.position.set(0, height + Math.sin(p*Math.PI*10)*.045*Math.sin(p*Math.PI), lerp(START, EDGE, t));
@@ -4753,11 +4757,10 @@ function animate() {
     bin.getObjectByName('glow');
 
   if (glow) {
-    glow.position.y =
-      1.73 +
-      Math.sin(
-        clock.elapsedTime * 2
-      ) * .08;
+    const pulse = 1 + Math.sin(clock.elapsedTime * Math.PI * 2 / 2.8) * .12;
+    glow.scale.set(pulse, pulse, 1);
+    glow.position.y = 1.73;
+    glow.material.opacity = .82 + .16 * Math.sin(clock.elapsedTime * Math.PI * 2 / 2.8);
   }
 
   renderer.render(
