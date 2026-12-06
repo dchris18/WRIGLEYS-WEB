@@ -4,8 +4,6 @@
 
 
 
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1922,7 +1920,7 @@ function garbageTruck(z, dir) {
   const glowFloor=new THREE.Mesh(new THREE.PlaneGeometry(3.95,1.95),glowMat);
   glowFloor.rotation.x=-Math.PI/2; glowFloor.position.set(-1,1.16,0);g.add(glowFloor);
   const glowLight=new THREE.PointLight(0xee4145,3.5,4,2);glowLight.position.set(-1,2.15,0);g.add(glowLight);
-  const rim=new THREE.Group();rim.position.set(-1,3.30,0);g.add(rim);
+  const rim=new THREE.Group();rim.position.set(-1,3.85,0);g.add(rim);
   const rimMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9,depthWrite:false});
   for(const side of [-1,1]) {
     partRim(4.12,.075,.075,0,side*1.04);
@@ -2201,6 +2199,17 @@ function createCity(level) {
       ]),
       i % 2 ? 1 : -1
     );
+  }
+
+  // Shift the entire near lane together, preserving safe vehicle spacing.
+  const bonus = cars.find(c => c.bonusTruck);
+  if (bonus) {
+    const shift = trafficLength / 2 - 28 - bonus.u;
+    for (const c of cars.filter(c => c.dir === bonus.dir)) {
+      c.u = ((c.u + shift) % trafficLength + trafficLength) % trafficLength;
+      c.g.position.x = c.dir * (c.u - trafficLength / 2);
+      if (c.bonusTruck) c.previousX = c.g.position.x;
+    }
   }
 
   // Original pedestrians.
@@ -2522,8 +2531,8 @@ function updateCars(dt) {
       if(c.bonusTruck){
         c.previousX=c.g.position.x;
         const wave=Math.sin(performance.now()*Math.PI*2/2800);
-        c.rim.scale.set(1+wave*.055,1,1+wave*.055);
-        c.rimMat.opacity=.82+wave*.16;
+        c.rim.scale.set(1+wave*.12,1,1+wave*.12);
+        c.rimMat.opacity=.78+wave*.20;
         c.glowMat.opacity=.22+wave*.06;
         c.glowLight.intensity=3.5+wave*.6;
       }
@@ -2549,12 +2558,45 @@ let intro = 0;
 const INTRO_DURATION = 2500;
 const INTRO_GIF_DURATION = 2500;
 const INTRO_GIF = './videos/Wrigleys_lighting_corrected.gif';
-const introPreload = new Image();
-introPreload.src = INTRO_GIF;
+// Remove GIF loop application extensions without re-encoding any frames.
+function singlePlayGif(buffer) {
+  const b = new Uint8Array(buffer);
+  if (b.length < 13 || String.fromCharCode(...b.subarray(0,3)) !== 'GIF') throw new Error('Invalid GIF');
+  let i = 13 + ((b[10] & 128) ? 3 * (2 << (b[10] & 7)) : 0);
+  const chunks = [b.subarray(0,i)];
+  function blocks() {
+    while (i < b.length) { const n = b[i++]; if (!n) return; i += n; }
+    throw new Error('Incomplete GIF');
+  }
+  while (i < b.length) {
+    const start = i, tag = b[i++];
+    let omit = false;
+    if (tag === 0x21) {
+      const label = b[i++];
+      if (label === 0xff) {
+        const n = b[i];
+        const id = String.fromCharCode(...b.subarray(i+1,i+1+n));
+        omit = id === 'NETSCAPE2.0' || id === 'ANIMEXTS1.0';
+      }
+      blocks();
+    } else if (tag === 0x2c) {
+      const flags = b[i+8]; i += 9;
+      if (flags & 128) i += 3 * (2 << (flags & 7));
+      i++; blocks();
+    } else if (tag === 0x3b) { chunks.push(b.subarray(start,i)); break; }
+    else throw new Error('Unexpected GIF block');
+    if (!omit) chunks.push(b.subarray(start,i));
+  }
+  return new Blob(chunks, {type:'image/gif'});
+}
+const introGifReady = fetch(INTRO_GIF).then(r => {
+  if (!r.ok) throw new Error('Intro GIF unavailable');
+  return r.arrayBuffer();
+}).then(singlePlayGif).catch(e => { console.warn(e); return null; });
 let introStartedAt = null;
 let introImage = null;
 function showIntroGif() {
-  introImage?.remove();
+  hideIntroGif();
   const img = document.createElement('img');
   img.alt = '';
   img.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;max-height:88%;object-fit:contain;z-index:4;pointer-events:none;';
@@ -2569,12 +2611,19 @@ function showIntroGif() {
   img.onload = () => requestAnimationFrame(begin);
   img.onerror = () => { img.remove(); begin(); };
   $('game').appendChild(img);
-  img.src = INTRO_GIF;
-  if (img.complete && img.naturalWidth) requestAnimationFrame(begin);
-  setTimeout(begin, 3000); // fail-safe if the asset is unavailable
+  introGifReady.then(blob => {
+    if (introImage !== img || introStartedAt !== null) return;
+    if (!blob) { img.remove(); begin(); return; }
+    img.dataset.objectUrl = URL.createObjectURL(blob);
+    img.src = img.dataset.objectUrl;
+  });
+  setTimeout(() => {
+    if (introImage === img && introStartedAt === null) { img.remove(); begin(); }
+  }, 5000);
 
 }
 function hideIntroGif() {
+  if (introImage?.dataset.objectUrl) URL.revokeObjectURL(introImage.dataset.objectUrl);
   introImage?.remove();
   introImage = null;
 }
