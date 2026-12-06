@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1892,12 +1900,16 @@ function garbageTruck(z, dir) {
   part(.22,.30,2.48,carRubber,-3.48,.77,0);
   part(.06,.32,1.28,carRubber,3.43,1.48,0);
   for(let i=0;i<3;i++)part(.07,.045,1.19,carChrome,3.47,1.38+i*.10,0);
-  const logoTexture=textureLoader.load('./Icons/icon_high_quality_transparent.png');
+  const logoTexture=textureLoader.load('./Icons/' + encodeURIComponent('Bold Cream WRIGLEY’S Logo Text (1).png'), tex => {
+    const aspect=tex.image.width/tex.image.height;
+    for(const logo of logos) logo.scale.y = Math.min(.85,3.35/aspect)/.85;
+  }, undefined, () => { logoTexture.image = null; const fallback=textureLoader.load("./Icons/"+encodeURIComponent("Bold Cream WRIGLEY'S Logo Text (1).png"), tex=>{tex.colorSpace=THREE.SRGBColorSpace;logoMat.map=tex;logoMat.needsUpdate=true;for(const logo of logos)logo.scale.y=Math.min(.85,3.35*tex.image.height/tex.image.width)/.85;}); });
+  const logos=[];
   logoTexture.colorSpace=THREE.SRGBColorSpace;
   const logoMat=new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,alphaTest:.08,depthWrite:false,side:THREE.FrontSide});
   for(const side of [-1,1]) {
-    const logo=new THREE.Mesh(new THREE.PlaneGeometry(1.36,1.36),logoMat);
-    logo.position.set(-1.05,2.13,side*1.207); logo.rotation.y=side===1?0:Math.PI; g.add(logo);
+    const logo=new THREE.Mesh(new THREE.PlaneGeometry(3.35,.85),logoMat);
+    logo.position.set(-1.05,2.13,side*1.207); logo.rotation.y=side===1?0:Math.PI; g.add(logo); logos.push(logo);
   }
   const wheels=[];
   for(const x of [-2.35,-1.32,2.35])for(const side of [-1,1]) {
@@ -1906,13 +1918,24 @@ function garbageTruck(z, dir) {
     const hub=cyl(pivot,.29,.29,.035,carChrome,0,0,side*.185,10);hub.rotation.x=Math.PI/2;
     wheels.push(pivot);
   }
+  const glowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide});
+  const glowFloor=new THREE.Mesh(new THREE.PlaneGeometry(3.95,1.95),glowMat);
+  glowFloor.rotation.x=-Math.PI/2; glowFloor.position.set(-1,1.16,0);g.add(glowFloor);
+  const glowLight=new THREE.PointLight(0xee4145,3.5,4,2);glowLight.position.set(-1,2.15,0);g.add(glowLight);
+  const rim=new THREE.Group();rim.position.set(-1,3.30,0);g.add(rim);
+  const rimMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9,depthWrite:false});
+  for(const side of [-1,1]) {
+    partRim(4.12,.075,.075,0,side*1.04);
+    partRim(.075,.075,2.08,side*2.06,0);
+  }
+  function partRim(w,h,d,x,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),rimMat);m.position.set(x,0,z);rim.add(m);}
   // Replace a regular car's lane slot, keeping the same traffic density.
   const laneIndex=cars.filter(c=>c.dir===dir).length;
   const count=dir===1?6:7;
   const u=(laneIndex+.5)*trafficLength/count;
   g.position.set(dir*(u-trafficLength/2),.10,z);g.rotation.y=dir<0?Math.PI:0;
   const cruise=3.35;
-  cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise});
+  cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise,bonusTruck:true,rim,rimMat,glowMat,glowLight,previousX:g.position.x});
 }
 
 // FULL CITY GENERATION
@@ -2161,9 +2184,9 @@ function createCity(level) {
   // Original moving traffic.
 
   for (let i = 0; i < 13; i++) {
-    if ((level - 1) % 3 === 0 && i === 6) {
+    if ((level - 1) % 3 === 0 && i === 7) {
       for (let k=0;k<5;k++) rand();
-      garbageTruck(-38, -1);
+      garbageTruck(-30, 1);
       continue;
     }
     car(
@@ -2496,6 +2519,14 @@ function updateCars(dt) {
     });
     lane.forEach((c,i)=>{
       const move=moves[i]; c.speed=dt>0?move/dt:c.speed;
+      if(c.bonusTruck){
+        c.previousX=c.g.position.x;
+        const wave=Math.sin(performance.now()*Math.PI*2/2800);
+        c.rim.scale.set(1+wave*.055,1,1+wave*.055);
+        c.rimMat.opacity=.82+wave*.16;
+        c.glowMat.opacity=.22+wave*.06;
+        c.glowLight.intensity=3.5+wave*.6;
+      }
       c.u=(c.u+move)%trafficLength;
       c.g.position.x=dir*(c.u-trafficLength/2);
       for(const wheel of c.wheels) wheel.rotation.z-=move/c.radius;
@@ -2516,22 +2547,32 @@ let height = 12;
 let state = 'idle';
 let intro = 0;
 const INTRO_DURATION = 2500;
-const INTRO_GIF_DURATION = 2000;
+const INTRO_GIF_DURATION = 2500;
 const INTRO_GIF = './videos/Wrigleys_lighting_corrected.gif';
 const introPreload = new Image();
 introPreload.src = INTRO_GIF;
-let introStartedAt = 0;
+let introStartedAt = null;
 let introImage = null;
 function showIntroGif() {
   introImage?.remove();
   const img = document.createElement('img');
   img.alt = '';
   img.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;max-height:88%;object-fit:contain;z-index:4;pointer-events:none;';
-  img.onerror = () => img.remove();
+  introStartedAt = null;
   introImage = img;
+  img.style.visibility = 'hidden';
+  const begin = () => {
+    if (introImage !== img || state !== 'intro' || introStartedAt !== null) return;
+    img.style.visibility = 'visible';
+    introStartedAt = performance.now();
+  };
+  img.onload = () => requestAnimationFrame(begin);
+  img.onerror = () => { img.remove(); begin(); };
   $('game').appendChild(img);
   img.src = INTRO_GIF;
-  introStartedAt = performance.now();
+  if (img.complete && img.naturalWidth) requestAnimationFrame(begin);
+  setTimeout(begin, 3000); // fail-safe if the asset is unavailable
+
 }
 function hideIntroGif() {
   introImage?.remove();
@@ -4000,11 +4041,12 @@ $('startButton').addEventListener(
 
 function updateIntro(dt) {
   if (state !== 'intro') return;
+  if (introStartedAt === null) return;
   intro = (performance.now() - introStartedAt) / 1000;
   if (introImage && intro * 1000 >= INTRO_GIF_DURATION) hideIntroGif();
   const p = Math.min(1, intro * 1000 / INTRO_DURATION);
   const t = ease(p);
-  camera.position.set(0, height + Math.sin(p*Math.PI*10)*.045*Math.sin(p*Math.PI), lerp(START, EDGE, t));
+  camera.position.set(0, height + Math.sin(p*Math.PI*6)*.025*Math.sin(p*Math.PI), lerp(START, EDGE, t));
   pitch = lerp(-.16, -.48, t);
   yaw = 0;
   angles();
@@ -4365,6 +4407,24 @@ function complete(hit) {
 // PROJECTILE PHYSICS
 // ============================================================
 
+function completeTruckBonus(){
+  if(state!=='flying')return;
+  state='truckBonus';
+  charging=false;
+  guideLine.visible=false;
+  removeGum();
+  const perfect=shots===2;
+  if(perfect){perfectStreak++;comboMultiplier=2**perfectStreak;}else resetStreak();
+  score+=floor*100*(perfect?comboMultiplier:1);
+  hud();
+  for(const id of ['crosshair','powerHud','aimStatus']) $(id).classList.add('hidden');
+  message('SPECIAL DELIVERY!');
+  const notice=document.createElement('div');
+  notice.style.cssText='position:absolute;z-index:4;top:36%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;color:#174b45;background:#d8e2c8;border:3px solid #174b45;border-radius:20px;box-shadow:5px 7px 0 #174b45;padding:20px 30px;font-weight:900;white-space:nowrap;';
+  notice.innerHTML='<div>INCREDIBLE SHOT!</div><div style="color:#ee4145;font-size:clamp(22px,5vw,48px)">SPECIAL DELIVERY!</div><div>+1 BONUS FLOOR · FLOOR '+(floor+2)+'</div>';
+  $('game').appendChild(notice);
+  setTimeout(()=>{notice.remove();if(state!=='truckBonus')return;floor+=2;resetLevel();},1500);
+}
 function updateFlight(dt) {
   if (
     state !== 'flying' ||
@@ -4388,6 +4448,21 @@ function updateFlight(dt) {
   projectile.rotation.x += dt * 6;
   projectile.rotation.z += dt * 4;
 
+  // Test the moving hopper at the exact downward crossing of its opening.
+  for(const c of cars){
+    if(!c.bonusTruck || velocity.y>=0) continue;
+    const top=c.g.position.y+3.22;
+    if(previous.y>top && projectile.position.y<=top){
+      const t=(previous.y-top)/(previous.y-projectile.position.y);
+      const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
+      const truckX=lerp(oldX,c.g.position.x,t);
+      const localX=(lerp(previous.x,projectile.position.x,t)-truckX)*c.dir;
+      const localZ=lerp(previous.z,projectile.position.z,t)-c.g.position.z;
+      if(localX>-2.85 && localX<.88 && Math.abs(localZ)<.94){
+        completeTruckBonus();return;
+      }
+    }
+  }
   const opening =
     target.y + 1.38;
 
@@ -4738,10 +4813,10 @@ function animate() {
   updateSwivel(dt);
   updateCharge(dt);
   updateGuide();
+  updateCars(dt);
   updateFlight(dt);
   updateBetween(dt);
   updatePeople(dt);
-  updateCars(dt);
 
   if (popupTime > 0) {
     popupTime -= dt;
