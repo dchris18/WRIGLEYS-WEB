@@ -2457,6 +2457,27 @@ let wind = 0;
 let height = 12;
 let state = 'idle';
 let intro = 0;
+const INTRO_DURATION = 2000;
+const INTRO_GIF = './videos/Wrigleys_lighting_corrected.gif';
+const introPreload = new Image();
+introPreload.src = INTRO_GIF;
+let introStartedAt = 0;
+let introImage = null;
+function showIntroGif() {
+  introImage?.remove();
+  const img = document.createElement('img');
+  img.alt = '';
+  img.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(65vw,680px);height:auto;max-height:75%;object-fit:contain;z-index:4;pointer-events:none;';
+  img.onerror = () => img.remove();
+  introImage = img;
+  $('game').appendChild(img);
+  img.src = INTRO_GIF;
+  introStartedAt = performance.now();
+}
+function hideIntroGif() {
+  introImage?.remove();
+  introImage = null;
+}
 // Only the first Start button press triggers the balcony walk.
 let firstWalkPending = true;
 let yaw = 0;
@@ -3795,6 +3816,7 @@ function removeGum() {
 }
 
 function resetLevel() {
+  hideIntroGif();
   hideCombo();
 
   if (resultTimer !== null) {
@@ -3884,6 +3906,7 @@ function resetLevel() {
   pitch = -.16;
   angles();
   state = 'intro';
+  showIntroGif();
   for (const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
   hud();
 }
@@ -3916,14 +3939,15 @@ $('startButton').addEventListener(
 
 function updateIntro(dt) {
   if (state !== 'intro') return;
-  intro += dt;
-  const p = Math.min(1, intro / 1.65);
+  intro = (performance.now() - introStartedAt) / 1000;
+  const p = Math.min(1, intro * 1000 / INTRO_DURATION);
   const t = ease(p);
   camera.position.set(0, height + Math.sin(p*Math.PI*10)*.045*Math.sin(p*Math.PI), lerp(START, EDGE, t));
   pitch = lerp(-.16, -.48, t);
   yaw = 0;
   angles();
   if (p >= 1) {
+    hideIntroGif();
     camera.position.set(0,height,EDGE);
     prepareAim();
     $('message').classList.remove('hidden');
@@ -5738,4 +5762,7 @@ for (const side of [-1,1]) {
  #startScreen #startButton:hover:not(:disabled),#resultScreen #resultButton:hover:not(:disabled){transform:translate(-50%,-2px);}
  `;document.head.append(style);
 }
+
+
+
 
