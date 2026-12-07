@@ -1,4 +1,13 @@
 
+
+
+
+
+
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -18,9 +27,29 @@ document.head.append(tabIcon);
 
 const $ = id => document.getElementById(id);
 // V92: set to true to restore the branded startup loading screen.
-const SHOW_LOADING_SCREEN = false;
+const SHOW_LOADING_SCREEN = true;
 if (!SHOW_LOADING_SCREEN && $('loadingScreen')) {
   $('loadingScreen').style.setProperty('display', 'none', 'important');
+} else if (SHOW_LOADING_SCREEN && $('loadingScreen')) {
+  // V93: keep the original loading screen and improve its progress indicator.
+  const loadingStyle = document.createElement('style');
+  loadingStyle.textContent = `
+    #loadingScreen #loadingTrack {left:50%;bottom:10%;transform:translateX(-50%);width:min(70vw,720px);height:clamp(10px,1.6vh,17px);box-sizing:border-box;background:transparent;border:2px solid #fffef2;border-radius:999px;padding:2px;overflow:hidden;}
+    #loadingScreen #loadingFill {background:#fffef2;border-radius:999px;transition:width .25s ease-out;}
+    #loadingPercent {position:absolute;bottom:calc(10% - 30px);left:50%;transform:translateX(-50%);color:#fffef2;font:800 13px 'DM Sans',Arial,sans-serif;letter-spacing:2px;font-variant-numeric:tabular-nums;}
+  `;
+  document.head.append(loadingStyle);
+  const percent = document.createElement('div');
+  percent.id = 'loadingPercent';
+  percent.setAttribute('aria-hidden','true');
+  const track = $('loadingTrack');
+  percent.textContent = (track?.getAttribute('aria-valuenow') || '0') + '%';
+  $('loadingScreen').append(percent);
+  const originalProgress = window.gumLoadingProgress;
+  window.gumLoadingProgress = n => {
+    originalProgress?.(n);
+    percent.textContent = (track?.getAttribute('aria-valuenow') || Math.round(n*100)) + '%';
+  };
 }
 
 function powerupBonusPoints(currentFloor) {
@@ -5039,48 +5068,63 @@ async function leaderboardRequest(method='GET', entry=null){
   if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
   const result=await response.json();return result[0];
  }
- const entries=[];let offset=0;
- while(true){
-  const response=await fetch(base+'?select=id,initials,score,floor&order=score.desc,floor.desc,id.asc&limit=500&offset='+offset,{headers});
-  if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
-  const page=await response.json();if(!page.length)break;
-  entries.push(...page);offset+=page.length;
- }
- return entries;
+ const response=await fetch(base+'?select=id,initials,score,floor&order=score.desc,floor.desc,id.asc&limit=10',{headers});
+ if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
+ return await response.json();
 }
 function renderSharedRows(rows,entries,selected=null,pending=null){
  rows.replaceChildren();
- entries.forEach((r,i)=>{
+ entries.slice(0,10).forEach((r,i)=>{
   const tr=document.createElement('tr');
   if(r===pending)tr.classList.add('arcadePendingScore');
   if(selected && (r===selected || (selected.id!=null && r.id!=null && String(r.id)===String(selected.id))))tr.classList.add('arcadeNewScore');
   [i+1,r.initials,Number(r.score).toLocaleString(),r.floor].forEach((v,col)=>{
     const td=document.createElement('td');td.textContent=v;
-    if(i===0 && col===1 && r!==pending){
+    if(col===1){
       td.style.position='relative';
-      const name=document.createElement('span');name.style.cssText='position:relative;display:inline-block;';name.textContent=v;
+      const name=document.createElement('span');name.style.cssText='position:relative;display:inline-block;min-width:3ch;';
+      const nameText=document.createElement('span');nameText.className='arcadeInitialsText';nameText.textContent=v || '\u00a0';name.append(nameText);
+      if(i===0){
       const crown=document.createElement('span');crown.style.cssText='position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:23px;height:20px;display:block;';
       crown.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 52" width="100%" height="100%" role="img" aria-label="First place"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#ee4145"/></svg>';
-      name.prepend(crown);td.replaceChildren(name);
+      name.prepend(crown);
+      }
+      td.replaceChildren(name);
     }
     tr.append(td);
   });rows.append(tr);
  });
  if(!entries.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
+ const resetRow=document.createElement('tr');resetRow.className='arcadeResetRow';const resetCell=document.createElement('td');resetCell.colSpan=4;const resetButton=document.createElement('button');resetButton.type='button';resetButton.className='arcadeResetScores';resetButton.textContent='RESET SCORES';resetCell.append(resetButton);resetRow.append(resetCell);rows.append(resetRow);
 }
 async function refreshShared(rows,note,render=entries=>renderSharedRows(rows,entries)){
  if(!sharedEnabled)return;
  note.textContent='LOADING GLOBAL SCORES…';
  try{sharedScores=await leaderboardRequest();if(rows.dataset.submitting)return;render(sharedScores);note.textContent='GLOBAL HIGH SCORES';}
- catch(e){if(rows.dataset.submitting)return;note.textContent='GLOBAL SCORES UNAVAILABLE · SHOWING LOCAL RANK';render(rankedScores());}
+ catch(e){if(rows.dataset.submitting)return;note.hidden=false;note.textContent='GLOBAL SCORES UNAVAILABLE · SHOWING LOCAL RANK';render(rankedScores());}
 }
 const arcadeKey='wrigleys-gum-drop-high-scores-v1';
 let arcadeScores=[];
 try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
-function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor);}
+function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);}
+arcadeScores=rankedScores();
+// V95: reset the local leaderboard, never grant public global deletion.
+function bindArcadeReset(panel,render,canReset=()=>true){
+ const note=panel.querySelector('.arcadeNote');
+ panel.onclick=e=>{
+  if(!e.target.closest('.arcadeResetScores')||!canReset())return;
+  if(sharedEnabled){note.hidden=false;note.textContent='GLOBAL SCORES CAN ONLY BE RESET BY AN ADMINISTRATOR';return;}
+  if(!window.confirm('Reset all saved high scores on this device? This cannot be undone.'))return;
+  try{localStorage.removeItem(arcadeKey);}catch(err){note.hidden=false;note.textContent='COULD NOT RESET SAVED SCORES · TRY AGAIN';return;}
+  arcadeScores=[];
+  note.hidden=true;
+  render();
+ };
+}
+
 // V91: preview the unsaved score at its estimated rank without persisting it.
 function previewScoreEntries(entries,pending){
- return [...entries,pending].sort((a,b)=>b.score-a.score||b.floor-a.floor);
+ return [...entries,pending].sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);
 }
 function scrollArcadeRow(rows,selector){
  const row=rows.querySelector(selector),scroller=rows.closest('.arcadeTable');
@@ -5092,41 +5136,51 @@ function showArcadeResults(won=false){
   const screen=$('resultScreen');
   const panel=screen.querySelector('.panel');
   panel.classList.add('arcadePanel');
-  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE SCORE</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
+  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE SCORE</button></form><div class="arcadeNote" role="status" hidden></div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
   const pending={initials:'',score,floor};
-  const renderPreview=entries=>{
-    renderSharedRows(rows,previewScoreEntries(entries,pending),null,pending);
-    scrollArcadeRow(rows,'.arcadePendingScore');
-  };
-  renderPreview(rankedScores());
   const input=$('arcadeInitials');
-  input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
   const form=$('arcadeForm');
   const note=panel.querySelector('.arcadeNote');
-  let saved=false;
+  let saved=false,qualifies=false;
+  const renderPreview=entries=>{
+    const preview=previewScoreEntries(entries,pending);
+    qualifies=preview.includes(pending);
+    renderSharedRows(rows,preview,null,pending);
+    form.querySelector('label').hidden=!qualifies;input.hidden=!qualifies;input.style.display=qualifies?'':'none';input.required=qualifies;
+    form.querySelector('button').textContent=qualifies?'SAVE SCORE':'PLAY AGAIN';
+    if(qualifies)scrollArcadeRow(rows,'.arcadePendingScore');
+  };
+  renderPreview(rankedScores());
+  input.addEventListener('input',()=>{
+    input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);
+    pending.initials=input.value;
+    const liveName=rows.querySelector('.arcadePendingScore .arcadeInitialsText');
+    if(liveName)liveName.textContent=pending.initials || '\u00a0';
+  });
+  bindArcadeReset(panel,()=>{if(saved)renderSharedRows(rows,[]);else renderPreview([]);},()=>!form.querySelector('button').disabled);
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(state!=='out')return;
-    if(saved){
+    if(saved||!qualifies){
       screen.classList.add('hidden');runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();return;
     }
     if(!/^[A-Z]{3}$/.test(input.value))return;
     const submit=form.querySelector('button');if(submit.disabled)return;submit.disabled=true;input.disabled=true;rows.dataset.submitting='true';
     const localEntry={initials:input.value,score,floor};let remoteEntry=null;
-    if(sharedEnabled){try{remoteEntry=await leaderboardRequest('POST',localEntry);}catch(err){note.textContent='COULD NOT SAVE GLOBAL SCORE · TRY AGAIN';submit.disabled=false;input.disabled=false;delete rows.dataset.submitting;return;}}
+    if(sharedEnabled){try{sharedScores=await leaderboardRequest();if(!previewScoreEntries(sharedScores,pending).includes(pending)){submit.disabled=false;input.disabled=false;delete rows.dataset.submitting;renderPreview(sharedScores);return;}remoteEntry=await leaderboardRequest('POST',localEntry);}catch(err){note.hidden=false;note.textContent='COULD NOT SAVE GLOBAL SCORE · TRY AGAIN';submit.disabled=false;input.disabled=false;delete rows.dataset.submitting;return;}}
     arcadeScores.push(localEntry);arcadeScores=rankedScores();
     try{localStorage.setItem(arcadeKey,JSON.stringify(arcadeScores));}catch(err){console.warn('Leaderboard could not be saved persistently',err);}
     saved=true;
     if(sharedEnabled){
-      try{sharedScores=await leaderboardRequest();if(!remoteEntry || !sharedScores.some(r=>String(r.id)===String(remoteEntry.id)))throw Error('Saved score not returned');renderSharedRows(rows,sharedScores,remoteEntry);note.textContent='GLOBAL HIGH SCORES · YOUR SCORE HIGHLIGHTED';}
-      catch(err){renderSharedRows(rows,rankedScores(),localEntry);note.textContent='SCORE SAVED · GLOBAL RANK UNAVAILABLE · SHOWING LOCAL RANK';}
+      try{sharedScores=await leaderboardRequest();if(!remoteEntry)throw Error('Saved score not returned');renderSharedRows(rows,sharedScores,remoteEntry);note.textContent='GLOBAL HIGH SCORES · YOUR SCORE HIGHLIGHTED';}
+      catch(err){renderSharedRows(rows,rankedScores(),localEntry);note.hidden=false;note.textContent='SCORE SAVED · GLOBAL RANK UNAVAILABLE · SHOWING LOCAL RANK';}
     }else{renderSharedRows(rows,rankedScores(),localEntry);note.textContent='YOUR SCORE HIGHLIGHTED · SCORES SAVED ON THIS DEVICE';}
     form.querySelector('label').hidden=true;input.hidden=true;input.style.display='none';submit.textContent='PLAY AGAIN';submit.disabled=false;
     submit.focus({preventScroll:true});
     scrollArcadeRow(rows,'.arcadeNewScore');
   });
-  screen.classList.remove('hidden');input.focus({preventScroll:true});scrollArcadeRow(rows,'.arcadePendingScore');refreshShared(rows,note,renderPreview);
+  screen.classList.remove('hidden');(qualifies?input:form.querySelector('button')).focus({preventScroll:true});scrollArcadeRow(rows,'.arcadePendingScore');refreshShared(rows,note,renderPreview);
 }
 
 // ============================================================
@@ -6569,15 +6623,17 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 .arcadeTable table{width:100%;border-collapse:collapse;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;}
 .arcadeTable th,.arcadeTable td{padding:6px 4px;border-bottom:1px solid #92a58f;text-align:center;}
 .arcadeTable th{font-size:10px;letter-spacing:1px;}
-.arcadeTable tr.arcadePendingScore td{color:#161616!important;border-top:2px solid #ee4145;border-bottom:2px solid #ee4145;}
-.arcadeTable tr.arcadePendingScore td:first-child{border-left:2px solid #ee4145;}
-.arcadeTable tr.arcadePendingScore td:last-child{border-right:2px solid #ee4145;}
-.arcadeTable tr.arcadeNewScore td{background:#ee4145!important;color:#fffdf1!important;}
-.arcadeTable tr.arcadeNewScore svg :is(path,ellipse){fill:#fffdf1!important;}
+.arcadeTable tr:is(.arcadePendingScore,.arcadeNewScore) td{background:#ee4145!important;color:#fffdf1!important;}
+.arcadeTable tr:is(.arcadePendingScore,.arcadeNewScore) svg :is(path,ellipse){fill:#fffdf1!important;}
 #arcadeForm{display:grid;justify-items:center;gap:9px;font-size:12px;font-weight:900;letter-spacing:1px;}
 #arcadeInitials{width:150px;background:#fffdf1;color:#ee4145;border:2px solid #174b45;border-radius:9px;text-align:center;font:900 32px 'DM Sans',sans-serif;letter-spacing:8px;padding:7px 0 7px 8px;text-transform:uppercase;}
 #arcadeForm button{margin:4px 0 0;background:#ee4145;color:#fffdf1;border-color:#174b45;box-shadow:3px 4px 0 #174b45;font-size:15px;}
 .arcadeNote{font-size:9px;letter-spacing:1px;margin-top:12px;color:#4a7567;font-weight:800;}
+:is(#resultScreen,#scoreboardScreen) .arcadeResetScores{display:block;width:100%;box-sizing:border-box;margin:3px 0 5px!important;padding:10px 12px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;font:900 12px 'DM Sans',sans-serif;letter-spacing:1px;cursor:pointer;}
+:is(#resultScreen,#scoreboardScreen) .arcadeResetScores:is(:hover,:active,:focus-visible){background:#ee4145;color:#fffdf1;outline:none;}
+.arcadeResetRow td{padding:5px 5px 7px!important;border-bottom:0!important;}
+.arcadeNote[hidden]{display:none!important;}
+
 `;document.head.append(arcadeStyle);
 
 
@@ -6586,8 +6642,9 @@ const v66Style=document.createElement('style');
 v66Style.textContent=`#hud #message,#hud #aimStatus{display:none!important} #guideToggle{bottom:64px!important} #scoreboardScreen .panel{max-height:92dvh;overflow:auto} #scoreboardScreen button{margin:10px 0 0} #scoreboardScreen .arcadePanel h2{font-weight:900;letter-spacing:0;transform:scaleX(1.06);font-size:clamp(30px,6.5vw,58px);margin:8px 0 20px} .pauseActions{display:grid;grid-template-columns:1fr 1fr;gap:12px} #scoreboardScreen .pauseActions button{font-size:clamp(11px,2.7vw,15px);padding:12px 6px;border-color:#174b45;box-shadow:3px 4px 0 #174b45} #pauseRestart{background:#fffdf1;color:#174b45} #resumeGame{background:#ee4145;color:#fffdf1} #comboPopup.pausedCombo{animation-play-state:paused!important}`;
 document.head.append(v66Style);
 const scoreScreen=document.createElement('div');scoreScreen.id='scoreboardScreen';scoreScreen.className='overlay hidden';scoreScreen.setAttribute('role','dialog');scoreScreen.setAttribute('aria-modal','true');scoreScreen.setAttribute('aria-label','Scoreboard');
-scoreScreen.innerHTML=`<div class="panel arcadePanel"><h2>HIGH SCORES</h2><div class="arcadeStats"><div>CURRENT SCORE<strong id="pauseScore"></strong></div><div>CURRENT FLOOR<strong id="pauseFloor"></strong></div></div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="pauseRows"></tbody></table></div><div class="pauseActions"><button type="button" id="resumeGame">RESUME GAME</button><button type="button" id="pauseRestart">RESTART GAME</button></div><div class="arcadeNote">GAME PAUSED · SCORES SAVED ON THIS DEVICE</div></div>`;
+scoreScreen.innerHTML=`<div class="panel arcadePanel"><h2>HIGH SCORES</h2><div class="arcadeStats"><div>CURRENT SCORE<strong id="pauseScore"></strong></div><div>CURRENT FLOOR<strong id="pauseFloor"></strong></div></div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="pauseRows"></tbody></table></div><div class="pauseActions"><button type="button" id="resumeGame">RESUME GAME</button><button type="button" id="pauseRestart">RESTART GAME</button></div><div class="arcadeNote" role="status" hidden></div></div>`;
 $('game').append(scoreScreen);
+bindArcadeReset(scoreScreen,()=>renderSharedRows($('pauseRows'),rankedScores()));
 function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
 function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
 const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [ESC]');
@@ -6636,7 +6693,7 @@ function restartRun(){
 }
 function finishRestartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
 scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);$('pauseRestart').addEventListener('click',restartRun);
-document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;if(restartPending){e.preventDefault();e.stopImmediatePropagation();return;}const key=e.code.replace(/^(Digit|Numpad)/,'');if(scoreboardPaused && ['ArrowLeft','ArrowRight','Enter'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Enter')pauseButtons[pauseSelection].click();else selectPauseAction(e.code==='ArrowLeft'?0:1);return;}if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;if(restartPending){e.preventDefault();e.stopImmediatePropagation();return;}const key=e.code.replace(/^(Digit|Numpad)/,'');if(scoreboardPaused && e.code==='Enter' && e.target.matches?.('.arcadeResetScores'))return;if(scoreboardPaused && ['ArrowLeft','ArrowRight','Enter'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Enter')pauseButtons[pauseSelection].click();else selectPauseAction(e.code==='ArrowLeft'?0:1);return;}if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
 refreshRunControls();
 
 // V83: shared red/white hover, press and selected states for HUD controls.
