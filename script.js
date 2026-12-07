@@ -1,6 +1,9 @@
 
 
 
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1830,15 +1833,15 @@ carGlass.side = THREE.DoubleSide;
 function car(x,z,m,dir=1,powerup=null) {
   const g = new THREE.Group(); city.add(g);
   const randomType = Math.floor(rand()*3), randomPaint=carPaints[Math.floor(rand()*carPaints.length)];
-  const type=powerup?2:randomType, paint=powerup?M.teal:randomPaint;
+  const type=powerup?2:randomType, paint=powerup?mat("#ee4145"):randomPaint;
   const truck=type===2, suv=type===0;
   const L=truck?4.8:suv?4.1:3.8, W=truck?2.05:1.85, half=L/2, w=W/2;
-  const radius=truck?.43:.38, axle=half-.85;
+  const radius=powerup?.51:truck?.43:.38, axle=half-.85;
   const rect=(a,b,c)=>[[a,-c],[b,-c],[b,c],[a,c]];
   const part=(l,h,d,material,x=0,y=0,z=0)=>box(g,l,h,d,material,x,y,z,.005);
   carPrism(g,rect(-half+.12,half-.12,w-.06),rect(-half,half,w),.43,1.04,paint);
   const rear=truck?-.62:-half+.16, front=half-.88;
-  const roofRear=truck?-.48:rear+.20, roofFront=front-(suv?.20:.48), roofY=suv?2.20:truck?2.04:1.88;
+  const roofRear=truck?-.48:rear+.20, roofFront=front-(powerup?.12:suv?.20:.48), roofY=powerup?2.30:suv?2.20:truck?2.04:1.88;
   carPrism(g,rect(rear,front,w-.06),rect(roofRear,roofFront,w-.20),1.04,roofY,paint);
   // Windows sit on the actual sloping cabin surfaces.
   const low=1.13, high=roofY-.09;
@@ -1863,7 +1866,7 @@ function car(x,z,m,dir=1,powerup=null) {
     part(.23,.16,.20,paint,front-.08,1.19,side*(w+.09));
     if(truck) {
       part(half+rear,.27,.12,paint,(-half+rear)/2,1.17,side*(w-.06));
-      part(L-.16,.13,.025,M.white,0,.83,side*(w+.012));
+      if(!powerup)part(L-.16,.13,.025,M.white,0,.83,side*(w+.012));
     }
   }
   if(truck) {part(.13,.27,W,paint,-half+.065,1.17);part(half+rear,.045,W-.28,carRubber,(-half+rear)/2,1.065);}
@@ -1878,6 +1881,7 @@ function car(x,z,m,dir=1,powerup=null) {
   for(const xx of [-axle,axle]) for(const side of [-1,1]) {
     const pivot=new THREE.Group(); pivot.position.set(xx,radius,side*(w-.025));g.add(pivot);
     const tire=cyl(pivot,radius,radius,.25,carRubber,0,0,0,12);tire.rotation.x=Math.PI/2;
+    if(powerup){const whitewall=cyl(pivot,radius*.78,radius*.78,.025,M.white,0,0,side*.135,16);whitewall.rotation.x=Math.PI/2;}
     const hub=cyl(pivot,radius*.57,radius*.57,.028,carChrome,0,0,side*.14,10);hub.rotation.x=Math.PI/2;
     wheels.push(pivot);
   }
@@ -1891,7 +1895,21 @@ function car(x,z,m,dir=1,powerup=null) {
   const c={g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise};
   if(powerup){
     c.powerup=powerup;c.previousX=g.position.x;
-    c.rim=new THREE.Group();c.rim.position.set(-1.5,1.55,0);g.add(c.rim);
+    const wood=mat('#8c6245');
+    for(const side of [-1,1]){
+      for(const xx of [-2.15,-.85])part(.10,.48,.10,wood,xx,1.48,side*.91);
+      for(const yy of [1.43,1.68])part(1.72,.14,.10,wood,-1.48,yy,side*.91);
+      for(const xx of [-axle,axle]){
+        const f=new THREE.Mesh(new THREE.CylinderGeometry(.66,.66,.29,12,1,false,0,Math.PI),paint);
+        f.rotation.x=Math.PI/2;f.rotation.y=Math.PI/2;f.position.set(xx,radius,side*w);g.add(f);
+      }
+    }
+    const logoMat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.08,depthWrite:false});
+    const logos=[];
+    for(const side of [-1,1]){const logo=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.34),logoMat);logo.position.set(-1.45,.82,side*(w+.025));logo.rotation.y=side===1?0:Math.PI;g.add(logo);logos.push(logo);}
+    const loadLogo=(name,fallback)=>textureLoader.load('./Icons/'+encodeURIComponent(name),tex=>{tex.colorSpace=THREE.SRGBColorSpace;logoMat.map=tex;logoMat.needsUpdate=true;for(const logo of logos)logo.scale.y=Math.min(.34,1.65*tex.image.height/tex.image.width)/.34;},undefined,()=>{if(fallback)loadLogo(fallback);});
+    loadLogo('Bold Cream WRIGLEY’S Logo Text (1).png',"Bold Cream WRIGLEY'S Logo Text (1).png");
+    c.rim=new THREE.Group();c.rim.position.set(-1.5,1.88,0);g.add(c.rim);
     c.rimMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9});
     for(const side of [-1,1]){box(c.rim,1.55,.055,.055,c.rimMat,0,0,side*.82);box(c.rim,.055,.055,1.64,c.rimMat,side*.775,0,0);}
     c.glowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.65});
@@ -2223,7 +2241,9 @@ function createCity(level) {
   }
 
   // Original moving traffic.
-  const powerKind=level%3===2?["2X","BIG","PED","GUM"][Math.floor(Math.random()*4)]:null;
+  const kinds=level>=10?["X4","PED"]:["2X","BIG","PED","GUM"];
+  const powerSlots=new Map();
+  if(Math.random()<.78){const slot=Math.random()<.5?4:9;powerSlots.set(slot,kinds[Math.floor(Math.random()*kinds.length)]);if(Math.random()<.16)powerSlots.set(slot===4?9:4,kinds[Math.floor(Math.random()*kinds.length)]);}
 
   for (let i = 0; i < 13; i++) {
     if ((level - 1) % 3 === 0 && i === 7) {
@@ -2242,19 +2262,16 @@ function createCity(level) {
         M.teal
       ]),
       i % 2 ? 1 : -1,
-      i===7?powerKind:null
+      powerSlots.get(i)||null
     );
   }
 
   // Shift the entire near lane together, preserving safe vehicle spacing.
-  const bonus = cars.find(c => c.bonusTruck || c.powerup);
-  if (bonus) {
-    const shift = trafficLength / 2 - 28 - bonus.u;
-    for (const c of cars.filter(c => c.dir === bonus.dir)) {
-      c.u = ((c.u + shift) % trafficLength + trafficLength) % trafficLength;
-      c.g.position.x = c.dir * (c.u - trafficLength / 2);
-      if (c.bonusTruck || c.powerup) c.previousX = c.g.position.x;
-    }
+  for(const dir of [-1,1]){
+    const bonus=cars.find(c=>c.dir===dir&&c.bonusTruck)||cars.find(c=>c.dir===dir&&c.powerup);
+    if(!bonus)continue;
+    const shift=trafficLength/2-(bonus.bonusTruck?28:20+Math.random()*18)-bonus.u;
+    for(const c of cars.filter(c=>c.dir===dir)){c.u=((c.u+shift)%trafficLength+trafficLength)%trafficLength;c.g.position.x=dir*(c.u-trafficLength/2);c.previousX=c.g.position.x;}
   }
 
   // Original pedestrians.
@@ -2722,22 +2739,22 @@ let chew;
 // ============================================================
 
 const guideMaterial =
-  new THREE.LineBasicMaterial({
-    color: 0xe84646,
+  new THREE.MeshBasicMaterial({
+    color: 0xee4145,
     transparent: true,
     opacity: .72,
     depthTest: true,
     depthWrite: false
   });
 
-const guideLine = new THREE.Line(
+const guideLine = new THREE.Mesh(
   new THREE.BufferGeometry(),
   guideMaterial
 );
 
 const landingRing = new THREE.Mesh(
   new THREE.RingGeometry(
-    .5, .55, 48
+    .40, .48, 48
   ),
 
   new THREE.MeshBasicMaterial({
@@ -3944,43 +3961,21 @@ function updateGuide() {
     return;
   }
 
-  const points = [];
-  const count = 54;
-
-  for (let i = 0; i <= count; i++) {
-    const sec =
-      t * i / count;
-
-    points.push(
-      new THREE.Vector3(
-        origin.x +
-          v.x * sec +
-          .5 * wind * sec * sec,
-
-        origin.y +
-          v.y * sec -
-          4.905 * sec * sec,
-
-        origin.z +
-          v.z * sec
-      )
-    );
+  const points = [origin.clone()];
+  const step=1/120, pos=origin.clone(), vel=v.clone();
+  let landingY=.36;
+  for(let sec=0;sec<12;sec+=step){
+    const old=pos.clone();vel.y-=9.81*step;vel.x+=wind*step;pos.addScaledVector(vel,step);
+    const top=target.y+(bigTarget?1.5:1.38);
+    if(old.y>top&&pos.y<=top){const f=(old.y-top)/(old.y-pos.y);const q=old.clone().lerp(pos,f);if(bigTarget?Math.abs(q.x-target.x)<1.65&&Math.abs(q.z-target.z)<1.10:Math.hypot(q.x-target.x,q.z-target.z)<.55){points.push(q);landingY=top+.025;break;}}
+    if(pos.y<=.34){points.push(old.lerp(pos,(old.y-.34)/(old.y-pos.y)));break;}
+    if(points.length===1||sec%(.05)<step)points.push(pos.clone());
   }
-
+  if(points.length<2){guideLine.visible=false;landingRing.visible=false;return;}
   guideLine.geometry.dispose();
+  guideLine.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),Math.min(96,points.length*2),.035,5,false);
+  const landing=points[points.length-1];landingRing.position.set(landing.x,landingY,landing.z);
 
-  guideLine.geometry =
-    new THREE.BufferGeometry()
-      .setFromPoints(points);
-
-  const landing =
-    points[points.length - 1];
-
-  landingRing.position.set(
-    landing.x,
-    .38,
-    landing.z
-  );
 }
 
 // ============================================================
@@ -4061,7 +4056,7 @@ function resetLevel() {
 
   sun.shadow.camera.updateProjectionMatrix();
 
-  gumCapacity=3+Math.floor(floor/5); shots= gumCapacity; shotsTaken=0; roundMultiplier=1; bigTarget=false;
+  gumCapacity=3+Math.floor(floor/5); shots= gumCapacity; shotsTaken=0; roundMultiplier=1; bigTarget=floor>=10;
   power = MIN_POWER;
   charging = false;
 
@@ -4532,28 +4527,26 @@ function updateFlight(dt) {
   projectile.rotation.x += dt * 6;
   projectile.rotation.z += dt * 4;
 
-  // Test the moving hopper at the exact downward crossing of its opening.
+  // Swept collision in the moving vehicle's local frame, including its floating label.
   for(const c of cars){
-    if((!c.bonusTruck && !c.powerup) || c.collected || velocity.y>=0) continue;
-    const top=c.g.position.y+(c.powerup?1.31:3.22);
-    if(previous.y>top && projectile.position.y<=top){
-      const t=(previous.y-top)/(previous.y-projectile.position.y);
-      const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
-      const truckX=lerp(oldX,c.g.position.x,t);
-      const localX=(lerp(previous.x,projectile.position.x,t)-truckX)*c.dir;
-      const localZ=lerp(previous.z,projectile.position.z,t)-c.g.position.z;
-      if(c.powerup ? localX>-2.25 && localX<-.75 && Math.abs(localZ)<.82 : localX>-2.85 && localX<.88 && Math.abs(localZ)<.94){
+    if((!c.bonusTruck&&!c.powerup)||c.collected)continue;
+    const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
+    const a=new THREE.Vector3((previous.x-oldX)*c.dir,previous.y-c.g.position.y,previous.z-c.g.position.z);
+    const b=new THREE.Vector3((projectile.position.x-c.g.position.x)*c.dir,projectile.position.y-c.g.position.y,projectile.position.z-c.g.position.z);
+    const hit=(min,max)=>{let lo=0,hi=1;for(const k of ['x','y','z']){const d=b[k]-a[k];if(Math.abs(d)<1e-8){if(a[k]<min[k]||a[k]>max[k])return false;continue;}let t=(min[k]-a[k])/d,u=(max[k]-a[k])/d;if(t>u)[t,u]=[u,t];lo=Math.max(lo,t);hi=Math.min(hi,u);if(lo>hi)return false;}return true;};
+    const bounds=(x0,y0,z0,x1,y1,z1)=>hit(new THREE.Vector3(x0,y0,z0),new THREE.Vector3(x1,y1,z1));
+    if(c.powerup?(bounds(-2.65,-.1,-1.35,2.65,1.35,1.35)||bounds(-.8,1.2,-1.1,1.65,2.45,1.1)||bounds(-2.45,1.2,-1.1,-.65,2.0,1.1)||bounds(-3.25,2.1,-1.75,.25,3.9,1.75)):bounds(-3.75,-.1,-1.5,3.65,3.4,1.5)){
         if(c.powerup){
           c.collected=true;c.rim.visible=false;c.label.visible=false;c.glowLight.visible=false;c.glowMat.opacity=0;
           shots=Math.min(gumCapacity,shots+1);shotsTaken--;
           if(c.powerup==='2X')roundMultiplier=2;
+          if(c.powerup==='X4')roundMultiplier=4;
           if(c.powerup==='BIG'){bigTarget=true;makeBin();}
           if(c.powerup==='PED')for(const p of pedestrians)p.g.visible=false;
           if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
           removeGum();prepareAim();popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
         }
         completeTruckBonus();return;
-      }
     }
   }
   const opening =
