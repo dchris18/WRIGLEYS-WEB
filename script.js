@@ -1,13 +1,4 @@
 
-
-
-
-
-
-
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -3215,7 +3206,47 @@ function makeBalcony() {
 // TRASH CAN
 // ============================================================
 
+// V96: inexpensive red interior illumination, without extra dynamic lights.
+function addBinInteriorGlow(isDumpster) {
+  const group = new THREE.Group();
+  group.name = 'binInteriorGlow';
+  bin.add(group);
+  const floorMat = new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.78,depthWrite:false,side:THREE.DoubleSide});
+  const wallMat = new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide});
+  function surface(geometry, material, x,y,z, rx=0,ry=0) {
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z); mesh.rotation.set(rx,ry,0);
+    mesh.castShadow=false; mesh.receiveShadow=false;
+    group.add(mesh); return mesh;
+  }
+  if (isDumpster) {
+    surface(new THREE.PlaneGeometry(3.44,2.34),floorMat,0,.344,0,-Math.PI/2);
+    for (const side of [-1,1]) {
+      surface(new THREE.PlaneGeometry(3.44,1.04),wallMat,0,.86,side*1.172,0,side===1?Math.PI:0);
+      surface(new THREE.PlaneGeometry(2.34,1.04),wallMat,side*1.722,.86,0,0,-side*Math.PI/2);
+    }
+  } else {
+    // An inward-facing wall and a luminous floor inside the open can.
+    wallMat.side=THREE.BackSide;
+    surface(new THREE.CylinderGeometry(.675,.52,1.22,24,1,true),wallMat,0,.72,0);
+    surface(new THREE.CircleGeometry(.52,32),floorMat,0,.112,0,-Math.PI/2);
+  }
+}
+
 function makeBin() {
+  // Dispose only V96-owned resources; the rest of the model uses shared assets.
+  const previousInterior=bin.getObjectByName('binInteriorGlow');
+  if(previousInterior){
+    const materials=new Set();
+    previousInterior.traverse(o=>{if(o.isMesh){o.geometry.dispose();materials.add(o.material);}});
+    materials.forEach(m=>m.dispose());
+  }
+  const previousShell=bin.getObjectByName('openBinShell');
+  if(previousShell)previousShell.geometry.dispose();
+  const previousInner=bin.getObjectByName('openBinInner');
+  if(previousInner)previousInner.geometry.dispose();
+  const previousBase=bin.getObjectByName('openBinBase');
+  if(previousBase)previousBase.geometry.dispose();
   bin.clear();
 
   bin.position.copy(target);
@@ -3259,24 +3290,24 @@ function makeBin() {
       const b=box(glow,.055,.055,d,glow.material,side*w/2,0,0);
       a.castShadow=b.castShadow=false;
     }
+    addBinInteriorGlow(true);
     return;
   }
 
-  cyl(
-    bin,
-    .73, .56, 1.35,
-    M.teal,
-    0, .675, 0,
-    24
-  );
-
-  cyl(
-    bin,
-    .6, .6, .035,
-    M.dark,
-    0, 1.37, 0,
-    24
-  );
+  // Keep the same exterior dimensions, but open the top to reveal the glow.
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(.73,.56,1.35,24,1,true),M.teal);
+  shell.name='openBinShell'; shell.position.y=.675;
+  shell.castShadow=true; shell.receiveShadow=true; bin.add(shell);
+  // A dark, inward-facing inner shell backs the glow.
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(.685,.525,1.24,24,1,true),M.dark);
+  // Use reversed winding for the inside without changing the shared material.
+  const indices=inner.geometry.index.array;
+  for(let i=0;i<indices.length;i+=3){const a=indices[i];indices[i]=indices[i+2];indices[i+2]=a;}
+  inner.geometry.index.needsUpdate=true;
+  inner.geometry.computeVertexNormals();
+  inner.name='openBinInner'; inner.position.y=.72; bin.add(inner);
+  cyl(bin,.55,.55,.035,M.dark,0,.085,0,24).name='openBinBase';
+  addBinInteriorGlow(false);
 
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(
