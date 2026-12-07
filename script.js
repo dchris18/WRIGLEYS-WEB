@@ -1,7 +1,5 @@
 
 
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -666,7 +664,7 @@ function selectStorefrontSigns(level) {
     const paletteIndex=chosen.length%2;
     const {g,w,h,face}=b.storefrontCandidate;
     // V54: large, high-contrast stacked storefront advertisements.
-    const phrases = [["WRIGLEY’S","GUM SOLD HERE"],["CHEW","WRIGLEY’S"],["FRESHEN UP","WITH WRIGLEY’S"],["WRIGLEY’S","SPEARMINT GUM"],["GET YOUR","WRIGLEY’S HERE"]];
+    const storefrontSignText = [["WRIGLEY’S","GUM SOLD HERE"],["CHEW","WRIGLEY’S"],["FRESHEN UP","WITH WRIGLEY’S"],["WRIGLEY’S","SPEARMINT GUM"],["GET YOUR","WRIGLEY’S HERE"]];
     const adIndex=phraseIndex;
     const adWidth=w-.65, adHeight=Math.max(.8,Math.min(h-.65,5.65)-3.12);
     const adY=3.12+adHeight/2;
@@ -677,7 +675,7 @@ function selectStorefrontSigns(level) {
       ctx.fillStyle=paletteIndex%2?'#174b45':'#fffef2';ctx.fillRect(0,0,c.width,H);
       ctx.strokeStyle=paletteIndex%2?'#fffef2':'#174b45';ctx.lineWidth=9;ctx.strokeRect(14,14,c.width-28,H-28);
       ctx.fillStyle=paletteIndex%2?'#fffef2':'#ee4145';ctx.textAlign='center';ctx.textBaseline='middle';
-      phrases[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
+      storefrontSignText[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
       const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
     }
@@ -4807,7 +4805,20 @@ async function leaderboardRequest(method='GET', entry=null){
 }
 function renderSharedRows(rows,entries){
  rows.replaceChildren();
- entries.forEach((r,i)=>{const tr=document.createElement('tr');for(const v of [i+1,r.initials,Number(r.score).toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);});
+ entries.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  [i+1,r.initials,Number(r.score).toLocaleString(),r.floor].forEach((v,col)=>{
+    const td=document.createElement('td');td.textContent=v;
+    if(i===0 && col===1){
+      td.style.position='relative';
+      const name=document.createElement('span');name.style.cssText='position:relative;display:inline-block;';name.textContent=v;
+      const crown=document.createElement('span');crown.style.cssText='position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:23px;height:20px;display:block;';
+      crown.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 52" width="100%" height="100%" role="img" aria-label="First place"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#c82e36"/></svg>';
+      name.prepend(crown);td.replaceChildren(name);
+    }
+    tr.append(td);
+  });rows.append(tr);
+ });
  if(!entries.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
 }
 async function refreshShared(rows,note){
@@ -4829,7 +4840,7 @@ function showArcadeResults(won=false){
   panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
-  rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const value of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);});
+  renderSharedRows(rows,rankedScores());
   if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='BE THE FIRST TO SET A SCORE';tr.append(td);rows.append(tr);}
   const input=$('arcadeInitials');
   input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
@@ -6301,7 +6312,7 @@ function toggleScoreboard(){
  if(!activeRun())return;
  scoreboardPaused=true;charging=false;power=MIN_POWER;hud();setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();
  $('comboPopup').classList.add('pausedCombo');$('pauseScore').textContent=score.toLocaleString();$('pauseFloor').textContent=floor;
- const rows=$('pauseRows');rows.replaceChildren();rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const v of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);});
+ const rows=$('pauseRows');rows.replaceChildren();renderSharedRows(rows,rankedScores());
  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
  scoreScreen.classList.remove('hidden');$('resumeGame').focus();refreshShared(rows,scoreScreen.querySelector('.arcadeNote'));
 }
