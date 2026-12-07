@@ -1,4 +1,10 @@
 
+
+
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -3206,30 +3212,47 @@ function makeBalcony() {
 // TRASH CAN
 // ============================================================
 
-// V96: inexpensive red interior illumination, without extra dynamic lights.
+// V97: continuous opaque interior glow with baked vertex-color falloff.
+// No transparent overlapping walls or additional dynamic lights.
 function addBinInteriorGlow(isDumpster) {
   const group = new THREE.Group();
   group.name = 'binInteriorGlow';
   bin.add(group);
-  const floorMat = new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.78,depthWrite:false,side:THREE.DoubleSide});
-  const wallMat = new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide});
-  function surface(geometry, material, x,y,z, rx=0,ry=0) {
-    const mesh = new THREE.Mesh(geometry,material);
-    mesh.position.set(x,y,z); mesh.rotation.set(rx,ry,0);
-    mesh.castShadow=false; mesh.receiveShadow=false;
-    group.add(mesh); return mesh;
-  }
-  if (isDumpster) {
-    surface(new THREE.PlaneGeometry(3.44,2.34),floorMat,0,.344,0,-Math.PI/2);
-    for (const side of [-1,1]) {
-      surface(new THREE.PlaneGeometry(3.44,1.04),wallMat,0,.86,side*1.172,0,side===1?Math.PI:0);
-      surface(new THREE.PlaneGeometry(2.34,1.04),wallMat,side*1.722,.86,0,0,-side*Math.PI/2);
+  const bright = new THREE.Color(0xee4145);
+  const hot = new THREE.Color(0xff7775);
+  const upper = new THREE.Color(0x8c292d);
+  const wallMat = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  const floorMat = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  function surface(geometry, material, x,y,z, rx=0,ry=0, floor=false, halfHeight=1) {
+    const pos=geometry.attributes.position;
+    const colors=new Float32Array(pos.count*3);
+    const c=new THREE.Color();
+    for(let i=0;i<pos.count;i++){
+      if(floor){
+        const r=isDumpster?Math.hypot(pos.getX(i)/1.72,pos.getY(i)/1.17):Math.hypot(pos.getX(i),pos.getY(i))/.53;
+        c.copy(hot).lerp(bright,Math.min(1,r));
+      }else{
+        const t=THREE.MathUtils.clamp((pos.getY(i)+halfHeight)/(2*halfHeight),0,1);
+        c.copy(bright).lerp(upper,t*t*(3-2*t));
+      }
+      c.toArray(colors,i*3);
     }
-  } else {
-    // An inward-facing wall and a luminous floor inside the open can.
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,0);
+    mesh.castShadow=false;mesh.receiveShadow=false;
+    group.add(mesh);return mesh;
+  }
+  if(isDumpster){
+    surface(new THREE.PlaneGeometry(3.44,2.34,8,6),floorMat,0,.344,0,-Math.PI/2,0,true);
+    for(const side of [-1,1]){
+      surface(new THREE.PlaneGeometry(3.44,1.04,1,8),wallMat,0,.864,side*1.17,0,side===1?Math.PI:0,false,.52);
+      surface(new THREE.PlaneGeometry(2.34,1.04,1,8),wallMat,side*1.72,.864,0,0,-side*Math.PI/2,false,.52);
+    }
+  }else{
     wallMat.side=THREE.BackSide;
-    surface(new THREE.CylinderGeometry(.675,.52,1.22,24,1,true),wallMat,0,.72,0);
-    surface(new THREE.CircleGeometry(.52,32),floorMat,0,.112,0,-Math.PI/2);
+    surface(new THREE.CylinderGeometry(.685,.525,1.24,24,8,true),wallMat,0,.72,0,0,0,false,.62);
+    surface(new THREE.CircleGeometry(.53,32),floorMat,0,.112,0,-Math.PI/2,0,true);
   }
 }
 
@@ -3298,14 +3321,6 @@ function makeBin() {
   const shell = new THREE.Mesh(new THREE.CylinderGeometry(.73,.56,1.35,24,1,true),M.teal);
   shell.name='openBinShell'; shell.position.y=.675;
   shell.castShadow=true; shell.receiveShadow=true; bin.add(shell);
-  // A dark, inward-facing inner shell backs the glow.
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(.685,.525,1.24,24,1,true),M.dark);
-  // Use reversed winding for the inside without changing the shared material.
-  const indices=inner.geometry.index.array;
-  for(let i=0;i<indices.length;i+=3){const a=indices[i];indices[i]=indices[i+2];indices[i+2]=a;}
-  inner.geometry.index.needsUpdate=true;
-  inner.geometry.computeVertexNormals();
-  inner.name='openBinInner'; inner.position.y=.72; bin.add(inner);
   cyl(bin,.55,.55,.035,M.dark,0,.085,0,24).name='openBinBase';
   addBinInteriorGlow(false);
 
@@ -3343,18 +3358,7 @@ function makeBin() {
 
   bin.add(glow);
 
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6;
-
-    box(
-      bin,
-      .045, .94, .045,
-      M.leaf3,
-      Math.cos(a) * .6,
-      .7,
-      Math.sin(a) * .6
-    );
-  }
+  // V97: omit the old vertical ribs that protruded into the open interior.
 }
 
 // ============================================================
@@ -5157,6 +5161,12 @@ function bindArcadeReset(panel,render,canReset=()=>true){
 function previewScoreEntries(entries,pending){
  return [...entries,pending].sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);
 }
+// V98: exact points needed to qualify for the top ten, including tie rules.
+function arcadePointsShort(entries,pending){
+ const tenth=entries.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor)[9];
+ if(!tenth)return 0;
+ return Math.max(0,Math.ceil(tenth.score-pending.score+(pending.floor>tenth.floor?0:1)));
+}
 function scrollArcadeRow(rows,selector){
  const row=rows.querySelector(selector),scroller=rows.closest('.arcadeTable');
  if(row&&scroller){const r=row.getBoundingClientRect(),c=scroller.getBoundingClientRect();scroller.scrollTop+=r.top-c.top-(scroller.clientHeight-r.height)/2;}
@@ -5167,13 +5177,14 @@ function showArcadeResults(won=false){
   const screen=$('resultScreen');
   const panel=screen.querySelector('.panel');
   panel.classList.add('arcadePanel');
-  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE SCORE</button></form><div class="arcadeNote" role="status" hidden></div>`;
+  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><div class="arcadePointsShort" role="status" hidden></div><button type="submit">SAVE SCORE</button></form><div class="arcadeNote" role="status" hidden></div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
   const pending={initials:'',score,floor};
   const input=$('arcadeInitials');
   const form=$('arcadeForm');
   const note=panel.querySelector('.arcadeNote');
+  const shortMessage=form.querySelector('.arcadePointsShort');
   let saved=false,qualifies=false;
   const renderPreview=entries=>{
     const preview=previewScoreEntries(entries,pending);
@@ -5181,6 +5192,9 @@ function showArcadeResults(won=false){
     renderSharedRows(rows,preview,null,pending);
     form.querySelector('label').hidden=!qualifies;input.hidden=!qualifies;input.style.display=qualifies?'':'none';input.required=qualifies;
     form.querySelector('button').textContent=qualifies?'SAVE SCORE':'PLAY AGAIN';
+    const short=qualifies?0:arcadePointsShort(entries,pending);
+    shortMessage.hidden=qualifies||short===0;
+    shortMessage.textContent=shortMessage.hidden?'':`You were ${short.toLocaleString()} ${short===1?'point':'points'} away from the leaderboard!`;
     if(qualifies)scrollArcadeRow(rows,'.arcadePendingScore');
   };
   renderPreview(rankedScores());
@@ -6658,6 +6672,8 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 .arcadeTable tr:is(.arcadePendingScore,.arcadeNewScore) svg :is(path,ellipse){fill:#fffdf1!important;}
 #arcadeForm{display:grid;justify-items:center;gap:9px;font-size:12px;font-weight:900;letter-spacing:1px;}
 #arcadeInitials{width:150px;background:#fffdf1;color:#ee4145;border:2px solid #174b45;border-radius:9px;text-align:center;font:900 32px 'DM Sans',sans-serif;letter-spacing:8px;padding:7px 0 7px 8px;text-transform:uppercase;}
+.arcadePointsShort{font-size:12px;font-weight:700;letter-spacing:0;color:#174b45;text-align:center;line-height:1.4;}
+.arcadePointsShort[hidden]{display:none!important;}
 #arcadeForm button{margin:4px 0 0;background:#ee4145;color:#fffdf1;border-color:#174b45;box-shadow:3px 4px 0 #174b45;font-size:15px;}
 .arcadeNote{font-size:9px;letter-spacing:1px;margin-top:12px;color:#4a7567;font-weight:800;}
 :is(#resultScreen,#scoreboardScreen) .arcadeResetScores{display:block;width:100%;box-sizing:border-box;margin:3px 0 5px!important;padding:10px 12px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;font:900 12px 'DM Sans',sans-serif;letter-spacing:1px;cursor:pointer;}
