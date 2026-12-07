@@ -1,6 +1,10 @@
 
 
 
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -653,6 +657,39 @@ function clearAdvertisements() {
   advertisementGroup.clear();
 }
 
+function selectStorefrontSigns(level) {
+  const rng=worldRng(51931+level*137);
+  const candidates=placedBuildings.filter(b=>b.storefrontCandidate&&!b.nearPlayer&&!b.spawnBuilding).map(b=>({b,r:rng()})).sort((a,b)=>a.r-b.r);
+  const chosen=[]; const limit=2+Math.floor(rng()*2);
+  const phrases=[0,1,2,3,4];
+  for(const {b} of candidates){
+    if(chosen.length>=limit) break;
+    if(chosen.some(o=>Math.abs(o.z-b.z)<Math.max(o.d,b.d)+3&&Math.abs(o.x-b.x)<(o.w+b.w)/2+5))continue;
+    const phraseIndex=phrases.splice(Math.floor(rng()*phrases.length),1)[0];
+    const paletteIndex=chosen.length%2;
+    const {g,w,h,face}=b.storefrontCandidate;
+    // V54: large, high-contrast stacked storefront advertisements.
+    const phrases = [["WRIGLEY’S","GUM SOLD HERE"],["CHEW","WRIGLEY’S"],["FRESHEN UP","WITH WRIGLEY’S"],["WRIGLEY’S","SPEARMINT GUM"],["GET YOUR","WRIGLEY’S HERE"]];
+    const adIndex=phraseIndex;
+    const adWidth=w-.65, adHeight=Math.max(.8,Math.min(h-.65,5.65)-3.12);
+    const adY=3.12+adHeight/2;
+    const adKey='v69-fascia-'+adIndex+'-'+paletteIndex+'-'+Math.round(adWidth/adHeight*10);
+    if(!signCache.has(adKey)){
+      const c=document.createElement('canvas');c.width=1536;c.height=Math.round(1536*adHeight/adWidth);
+      const ctx=c.getContext('2d'), H=c.height;
+      ctx.fillStyle=paletteIndex%2?'#174b45':'#fffef2';ctx.fillRect(0,0,c.width,H);
+      ctx.strokeStyle=paletteIndex%2?'#fffef2':'#174b45';ctx.lineWidth=9;ctx.strokeRect(14,14,c.width-28,H-28);
+      ctx.fillStyle=paletteIndex%2?'#fffef2':'#ee4145';ctx.textAlign='center';ctx.textBaseline='middle';
+      phrases[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
+      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
+    }
+    box(g,adWidth+.08,adHeight+.08,.12,M.cream,0,adY,face+.24);
+    const fascia=new THREE.Mesh(new THREE.PlaneGeometry(adWidth,adHeight),signCache.get(adKey));fascia.position.set(0,adY,face+.32);g.add(fascia);
+    b.hasStorefrontSign=true; chosen.push(b);
+  }
+}
+
 function populateAdvertisements() {
   if (!advertisementsReady) return;
   if (!advertisementTextures.length) return;
@@ -666,7 +703,7 @@ function populateAdvertisements() {
   advertisementBag = [];
 
   for (const b of placedBuildings) {
-    if (b.spawnBuilding) continue;
+    if (b.spawnBuilding || b.hasStorefrontSign) continue;
 
     const chance = adRand();
 
@@ -1486,24 +1523,8 @@ function building(
       box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
       // Street-level pots remain on the ground.
     }
-    // V54: large, high-contrast stacked storefront advertisements.
-    const phrases = [["WRIGLEY’S","GUM SOLD HERE"],["CHEW","WRIGLEY’S"],["FRESHEN UP","WITH WRIGLEY’S"],["WRIGLEY’S","SPEARMINT GUM"],["GET YOUR","WRIGLEY’S HERE"]];
-    const adIndex=Math.abs(Math.round(x*13+z*7))%phrases.length;
-    const adWidth=w-.65, adHeight=Math.max(.8,Math.min(h-.65,5.65)-3.12);
-    const adY=3.12+adHeight/2;
-    const adKey='v54-fascia-'+adIndex+'-'+Math.round(adWidth/adHeight*10);
-    if(!signCache.has(adKey)){
-      const c=document.createElement('canvas');c.width=1536;c.height=Math.round(1536*adHeight/adWidth);
-      const ctx=c.getContext('2d'), H=c.height;
-      ctx.fillStyle=adIndex%2?'#174b45':'#fffef2';ctx.fillRect(0,0,c.width,H);
-      ctx.strokeStyle=adIndex%2?'#fffef2':'#174b45';ctx.lineWidth=9;ctx.strokeRect(14,14,c.width-28,H-28);
-      ctx.fillStyle=adIndex%2?'#fffef2':'#ee4145';ctx.textAlign='center';ctx.textBaseline='middle';
-      phrases[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
-      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-      signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
-    }
-    box(g,adWidth+.08,adHeight+.08,.12,M.cream,0,adY,face+.24);
-    const fascia=new THREE.Mesh(new THREE.PlaneGeometry(adWidth,adHeight),signCache.get(adKey));fascia.position.set(0,adY,face+.32);g.add(fascia);
+    const record=placedBuildings[placedBuildings.length-1];
+    if(record) record.storefrontCandidate={g,w,h,face};
     // The opposite facade already has its own shop sign.
     const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
     for (let i = 0; i < stripes; i++) {
@@ -2323,6 +2344,7 @@ function createCity(level) {
 
   rand = Math.random;
 
+  selectStorefrontSigns(level);
   populateAdvertisements();
 }
 
@@ -2402,7 +2424,16 @@ function pedestrian(x,z,dir,speed,i) {
   }
   g.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
   const scale=.85+rand()*.25;g.scale.setScalar(scale*(female?.95:1));
-  pedestrians.push({g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
+  const detail=new THREE.Group();
+  for(const child of [...g.children]) detail.add(child);
+  g.add(detail);
+  const simple=new THREE.Group();g.add(simple);simple.visible=false;
+  const simplePart=(w,h,d,m,x,y,z)=>{const mesh=box(simple,w,h,d,m,x,y,z,0);mesh.castShadow=false;mesh.receiveShadow=false;return mesh;};
+  simplePart(.65,.80,.40,coat,0,1.29,0);
+  simplePart(.36,.40,.34,skin,0,1.96,0);
+  simplePart(.38,.14,.36,hat,0,2.20,0);
+  const simpleLegs=[simplePart(.23,.80,.25,pants,-.16,.48,0),simplePart(.23,.80,.25,pants,.16,.48,0)];
+  pedestrians.push({detail,simple,simpleLegs,lowDetail:false,g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
 }
 
 // V30: sidewalk patrol corridors and distance-driven, planted-foot gait.
@@ -2582,7 +2613,16 @@ function updatePeople(dt, pose=true) {
     p.phase=(p.phase+moved/(p.stride*p.scale))%1;
     const targetBlend=p.turning||p.reaction>0?0:clamp(p.walkSpeed/.48,0,1);
     p.gaitBlend=lerp(p.gaitBlend,targetBlend,1-Math.exp(-dt*8));
-    if(pose) updatePedestrianPose(p,dt);
+    if(pose) {
+      const distance=p.g.position.distanceTo(camera.position);
+      const low=p.lowDetail?distance>32:distance>40;
+      if(low!==p.lowDetail){p.lowDetail=low;p.detail.visible=!low;p.simple.visible=low;}
+      if(low){
+        p.g.position.y=r.y;
+        const swing=Math.sin(p.phase*Math.PI*2)*.12*p.gaitBlend;
+        p.simpleLegs[0].position.z=swing;p.simpleLegs[1].position.z=-swing;
+      } else updatePedestrianPose(p,dt);
+    }
   }
 }
 
@@ -6125,7 +6165,7 @@ function updateAdPlane(dt){
 
 adPlaneReady = true;
 
-const v54Style=document.createElement("style");v54Style.textContent="#shots .pieces{flex-wrap:wrap;max-width:min(230px,35vw);justify-content:center}";document.head.appendChild(v54Style);
+const v54Style=document.createElement("style");v54Style.textContent="#shots{width:max-content;max-width:none} #shots .pieces{flex-wrap:nowrap;max-width:none;justify-content:flex-end} #shots .piece{flex:0 0 auto}";document.head.appendChild(v54Style);
 
 // V55: difficulty-based score penalties and automatic successful-floor progression.
 
