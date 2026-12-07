@@ -2,9 +2,6 @@
 
 
 
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1471,6 +1468,28 @@ function building(
       box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
       // Street-level pots remain on the ground.
     }
+    // V53: branded storefront fascia, positioned just above the awning.
+    const phrases = ["WRIGLEY’S GUM SOLD HERE", "CHEW WRIGLEY’S", "FRESHEN UP WITH WRIGLEY’S", "WRIGLEY’S SPEARMINT GUM", "GET YOUR WRIGLEY’S HERE"];
+    const adIndex = Math.abs(Math.round(x*13 + z*7)) % phrases.length;
+    const adText = phrases[adIndex];
+    const adWidth = Math.min(w-.8, 8.2);
+    const adKey = 'v53-fascia-'+adIndex;
+    if (!signCache.has(adKey)) {
+      const c = document.createElement('canvas'); c.width=1024; c.height=160;
+      const ctx=c.getContext('2d');
+      ctx.fillStyle=adIndex%2 ? '#174b45' : '#fffef2'; ctx.fillRect(0,0,1024,160);
+      ctx.strokeStyle=adIndex%2 ? '#fffef2' : '#174b45'; ctx.lineWidth=6; ctx.strokeRect(10,10,1004,140);
+      ctx.fillStyle=adIndex%2 ? '#fffef2' : '#ee4145';
+      ctx.font='900 76px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(adText,512,82,960);
+      const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+      signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
+    }
+    const adHeight=.78;
+    box(g,adWidth+.12,adHeight+.12,.12,M.cream,0,3.65,face+.15);
+    const fascia=new THREE.Mesh(new THREE.PlaneGeometry(adWidth,adHeight),signCache.get(adKey));
+    fascia.position.set(0,3.65,face+.23); g.add(fascia);
+    // The opposite facade already has its own shop sign.
     const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
     for (let i = 0; i < stripes; i++) {
       const px = -aw / 2 + (i + .5) * aw / stripes;
@@ -5972,7 +5991,7 @@ function planePart(geo,material,x,y,z,parent=adPlane){
 const fuselage=planePart(new THREE.CylinderGeometry(.65,.32,4.7,8),planeRed,0,0,0);
 fuselage.rotation.z=-Math.PI/2;
 const nose=planePart(new THREE.CylinderGeometry(.36,.65,.75,8),planeRed,2.65,0,0);nose.rotation.z=-Math.PI/2;
-const canopy=planePart(new THREE.IcosahedronGeometry(1,0),planeGlass,.35,.65,0);canopy.scale.set(1.2,.65,.65);
+const canopy=planePart(new THREE.IcosahedronGeometry(1,0),planeGlass,.35,.49,0);canopy.scale.set(1.05,.43,.56);
 function planeWing(points,depth,material){
  const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,z):s.moveTo(x,z));s.closePath();
  const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false});const m=planePart(g,material,0,0,0);m.rotation.x=Math.PI/2;return m;
@@ -5982,8 +6001,8 @@ planeWing([[-1.65,-.2],[-2.1,-1.65],[-2.85,-1.65],[-2.8,1.65],[-2.1,1.65],[-1.65
 const finShape=new THREE.Shape();finShape.moveTo(-1.65,.2);finShape.lineTo(-2.35,1.75);finShape.lineTo(-2.95,1.75);finShape.lineTo(-2.85,.2);finShape.closePath();
 planePart(new THREE.ExtrudeGeometry(finShape,{depth:.13,bevelEnabled:false}),planeRed,0,0,-.065);
 for(const z of [-1.15,1.15]){
- planePart(new THREE.BoxGeometry(.13,.85,.13),planeMetal,.5,-.65,z);
- const wheel=planePart(new THREE.CylinderGeometry(.34,.34,.23,10),planeRubber,.5,-1.08,z);wheel.rotation.x=Math.PI/2;
+ planePart(new THREE.BoxGeometry(.11,.55,.11),planeMetal,.5,-.51,z);
+ const wheel=planePart(new THREE.CylinderGeometry(.25,.25,.19,10),planeRubber,.5,-.80,z);wheel.rotation.x=Math.PI/2;
 }
 const propeller=new THREE.Group();propeller.position.x=3.13;adPlane.add(propeller);
 planePart(new THREE.BoxGeometry(.11,2.55,.18),planeMetal,0,0,0,propeller);
@@ -5997,6 +6016,13 @@ bannerLogo.onerror=()=>{bannerCtx.fillStyle='#ee4145';bannerCtx.font='900 150px 
 bannerLogo.src='./Icons/'+encodeURIComponent('Bold Red WRIGLEY’S Text.png');
 const bannerGeo=new THREE.PlaneGeometry(16,4,40,10);
 const banner=planePart(bannerGeo,new THREE.MeshBasicMaterial({map:bannerTex,side:THREE.DoubleSide,toneMapped:false,fog:false}),-15,0,0);
+// Keep the advertising readable from either side of the orbit.
+banner.material.side=THREE.FrontSide;
+const bannerBackTex=bannerTex.clone();
+bannerBackTex.repeat.x=-1; bannerBackTex.offset.x=1; bannerBackTex.needsUpdate=true;
+const bannerBack=planePart(bannerGeo,new THREE.MeshBasicMaterial({map:bannerBackTex,side:THREE.BackSide,toneMapped:false,fog:false}),-15,0,0);
+bannerLogo.addEventListener('load',()=>{bannerBackTex.needsUpdate=true;});
+bannerLogo.addEventListener('error',()=>{bannerBackTex.needsUpdate=true;});
 const bannerBase=bannerGeo.attributes.position.array.slice();
 const towGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,2,0),new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,-2,0)]);
 adPlane.add(new THREE.LineSegments(towGeo,new THREE.LineBasicMaterial({color:0x4a7567})));
@@ -6004,7 +6030,11 @@ let planeTravel=0;
 function updateAdPlane(dt){
  planeTravel+=dt;
  const t=planeTravel;
- adPlane.position.set(-115+((45+t*8)%260),Math.max(36,camera.position.y+7),-95);
+ const orbit = t * .075 - Math.PI / 6;
+ const rx = 108, rz = 46;
+ adPlane.position.set(rx*Math.sin(orbit),Math.max(43,camera.position.y+14),-91-rz*Math.cos(orbit));
+ const vx = rx*Math.cos(orbit), vz = rz*Math.sin(orbit);
+ adPlane.rotation.y = -Math.atan2(vz,vx);
  adPlane.position.y+=Math.sin(t*.8)*.55;
  adPlane.rotation.z=Math.sin(t*.8)*.018;
  propeller.rotation.x+=dt*35;
