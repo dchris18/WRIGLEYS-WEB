@@ -4221,6 +4221,7 @@ document.addEventListener(
     if (
       state !== 'aiming' ||
       (!locked && e.target !== renderer.domElement) ||
+      !skinMenu.hidden ||
       isHard()
     ) return;
 
@@ -4328,6 +4329,8 @@ renderer.domElement.addEventListener(
       e.button !== 0 ||
       state !== 'aiming'
     ) return;
+
+    if (!skinMenu.hidden) { setSkinMenu(false); return; }
 
     if (!locked) {
       lockMouse();
@@ -6086,6 +6089,57 @@ document.addEventListener('keydown',e=>{if((e.code==='Digit1'||e.code==='Numpad1
 const guideVisibility = new MutationObserver(()=>{guideToggle.hidden = $('crosshair').classList.contains('hidden');});
 guideVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
 guideToggle.hidden=true;
+// V62: cosmetic gum skins, independent of scoring and physics.
+const gumSkins = [
+ {name:'NORMAL', color:'#f3a0af', key:'3'},
+ {name:'SPEARMINT', color:'#d8e4c9', key:'4'},
+ {name:'DOUBLEMINT', color:'#fffef2', key:'5'},
+ {name:'JUICY FRUIT', color:'#FFF380', key:'6'}
+];
+let selectedGumSkin = 0;
+const skinUI = document.createElement('div');
+skinUI.id='skinUI';
+skinUI.hidden=true;
+skinUI.style.cssText='position:absolute;bottom:20px;right:20px;z-index:4;pointer-events:auto;';
+const skinButton=document.createElement('button');
+skinButton.type='button'; skinButton.textContent='SKINS [2]';
+skinButton.setAttribute('aria-expanded','false');
+skinButton.style.cssText='display:block;margin:0 0 0 auto;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
+const skinMenu=document.createElement('div');
+skinMenu.hidden=true; skinMenu.id='skinMenu';
+skinButton.setAttribute('aria-controls','skinMenu');
+skinMenu.style.cssText='position:absolute;right:0;bottom:48px;width:205px;padding:8px;background:#d8e2c8;border:2px solid #174b45;border-radius:12px;box-shadow:4px 5px 0 #174b45;';
+const skinOptions=gumSkins.map((skin,i)=>{
+ const b=document.createElement('button'); b.type='button';
+ b.style.cssText='display:flex;align-items:center;gap:9px;width:100%;margin:0 0 5px;padding:9px;border:2px solid #174b45;border-radius:8px;box-shadow:none;font-size:11px;text-align:left;';
+ const swatch=document.createElement('span'); swatch.style.cssText='width:31px;height:23px;flex:none;background:'+skin.color+';mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;';
+ const iconWrap=document.createElement('span');iconWrap.style.cssText='display:flex;align-items:center;flex:none;filter:drop-shadow(0 0 1px #174b45) drop-shadow(0 1px 0 #174b45);';iconWrap.append(swatch);
+ const name=document.createElement('span');name.textContent=skin.name;name.style.flex='1';
+ const key=document.createElement('span');key.textContent=skin.key;
+ b.append(iconWrap,name,key); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
+});
+function setSkinMenu(open){
+ skinMenu.hidden=!open;skinButton.setAttribute('aria-expanded',String(open));
+ skinButton.style.background=open?'#ee4145':'#fffdf1';skinButton.style.color=open?'#fffdf1':'#174b45';
+ if(open && document.pointerLockElement===renderer.domElement) document.exitPointerLock?.();
+}
+function selectGumSkin(i){
+ selectedGumSkin=i; M.gum.color.set(gumSkins[i].color);
+ skinOptions.forEach((b,j)=>{b.style.background=j===i?'#174b45':'#fffdf1';b.style.color=j===i?'#fffdf1':'#174b45';b.setAttribute('aria-pressed',String(j===i));});
+ setSkinMenu(false);
+}
+skinButton.addEventListener('click',()=>setSkinMenu(skinMenu.hidden));
+skinUI.append(skinMenu,skinButton);$('hud').append(skinUI);selectGumSkin(0);
+const skinVisibility=new MutationObserver(()=>{skinUI.hidden=$('crosshair').classList.contains('hidden');if(skinUI.hidden)setSkinMenu(false);});
+skinVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
+document.addEventListener('keydown',e=>{
+ if(e.repeat||state!=='aiming'||charging)return;
+ const key=e.code.replace(/^(Digit|Numpad)/,'');
+ if(key==='2'){e.preventDefault();setSkinMenu(skinMenu.hidden);}
+ else if(/^[3-6]$/.test(key)){e.preventDefault();selectGumSkin(Number(key)-3);}
+ else if(e.code==='Escape')setSkinMenu(false);
+});
+
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
  const setProgress = n => window.gumLoadingProgress?.(n);
