@@ -2,6 +2,9 @@
 
 
 
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2944,12 +2947,45 @@ function makeBin() {
 
   bin.position.copy(target);
   if(bigTarget){
+    // V60: ribbed commercial dumpster, with the lid folded open behind it.
+    // Keep the original opening and scoring dimensions (3.3 x 2.2 at y=1.5).
     const w=3.6,d=2.5,h=1.5;
-    box(bin,w,.18,d,M.dark,0,.12,0);
-    for(const side of [-1,1]){box(bin,w,h,.15,M.teal,0,h/2,side*d/2);box(bin,.15,h,d,M.teal,side*w/2,h/2,0);}
+    const panel=(ww,hh,dd,mat,x,y,z,parent=bin)=>box(parent,ww,hh,dd,mat,x,y,z,.025);
+    panel(w,.16,d,M.dark,0,.25,0);
+    for(const side of [-1,1]){
+      panel(w,1.17,.15,M.teal,0,.835,side*d/2);
+      panel(.15,1.17,d,M.teal,side*w/2,.835,0);
+      // Horizontal pressed-steel ribs and reinforced upper lip.
+      for(const y of [.43,.79,1.13]){
+        panel(w-.16,.10,.11,M.teal,0,y,side*(d/2+.085));
+        panel(.11,.10,d-.16,M.teal,side*(w/2+.085),y,0);
+      }
+      panel(w+.19,.15,.23,M.teal,0,1.425,side*d/2);
+      panel(.23,.15,d+.19,M.teal,side*w/2,1.425,0);
+      // Forklift pockets on the short ends.
+      panel(.18,.29,.83,M.teal,side*(w/2+.12),.77,0);
+      panel(.19,.12,.59,M.dark,side*(w/2+.15),.77,0);
+      for(const z of [-.88,.88]){
+        panel(.16,.17,.16,M.dark,side*1.38,.25,z);
+        const wheel=cyl(bin,.16,.16,.12,M.dark,side*1.38,.16,z,12);
+        wheel.rotation.z=Math.PI/2;
+      }
+    }
+    // Two ribbed dark lids folded down against the outside rear wall.
+    // Nothing covers the opening or the existing target collision area.
+    for(const side of [-1,1]){
+      const lid=new THREE.Group();lid.position.set(side*.88,1.48,-1.40);bin.add(lid);
+      panel(1.70,.96,.10,M.dark,0,-.48,0,lid);
+      for(let i=0;i<5;i++)panel(.065,.85,.065,M.dark,-.64+i*.32,-.48,-.065,lid);
+      panel(1.62,.09,.15,M.dark,0,-.04,0,lid);
+    }
     const glow=new THREE.Group();glow.name='glow';glow.position.y=1.73;bin.add(glow);
-    glow.material=new THREE.MeshBasicMaterial({color:0xffd886,transparent:true,opacity:.9});
-    for(const side of [-1,1]){box(glow,w,.055,.055,glow.material,0,0,side*d/2);box(glow,.055,.055,d,glow.material,side*w/2,0,0);}
+    glow.material=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9});
+    for(const side of [-1,1]){
+      const a=box(glow,w,.055,.055,glow.material,0,0,side*d/2);
+      const b=box(glow,.055,.055,d,glow.material,side*w/2,0,0);
+      a.castShadow=b.castShadow=false;
+    }
     return;
   }
 
