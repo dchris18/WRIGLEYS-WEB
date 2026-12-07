@@ -5,9 +5,6 @@
 
 
 
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2590,6 +2587,8 @@ function pedestrian(x,z,dir,speed,i) {
     sceneryBox(pivot,.16,.16,.17,skin,0,-.61,0);
     return pivot;
   });
+  // V89: disable shadows on every pedestrian mesh, including reaction arms.
+  disableVehicleShadows(g);
   pedestrians.push({detail,simple,simpleLegs,simpleArms,lowDetail:false,g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
 }
 
@@ -2953,6 +2952,7 @@ let swivelSpeed = .9;
 let perfectStreak = 0;
 let comboMultiplier = 1;
 let scoreboardPaused = false;
+let restartPending = false;
 const gameTimers = new Map();
 let nextGameTimer = 0;
 function gameTimeout(fn, ms) { const id=++nextGameTimer; gameTimers.set(id,{fn,left:ms}); return id; }
@@ -4461,7 +4461,7 @@ document.addEventListener(
   'mousemove',
   e => {
     if (
-      scoreboardPaused || state !== 'aiming' ||
+      scoreboardPaused || restartPending || state !== 'aiming' ||
       (!locked && e.target !== renderer.domElement) ||
       !skinMenu.hidden ||
       isHard()
@@ -4486,7 +4486,7 @@ document.addEventListener(
 document.addEventListener(
   'keydown',
   e => {
-    if (scoreboardPaused || state !== 'aiming') return;
+    if (scoreboardPaused || restartPending || state !== 'aiming') return;
 
     if ([
       'Space',
@@ -4568,7 +4568,7 @@ renderer.domElement.addEventListener(
   'mousedown',
   e => {
     if (
-      e.button !== 0 || scoreboardPaused ||
+      e.button !== 0 || scoreboardPaused || restartPending ||
       state !== 'aiming'
     ) return;
 
@@ -5024,15 +5024,27 @@ const leaderboardKey = '';
 const sharedEnabled = Boolean(leaderboardURL && leaderboardKey);
 let sharedScores = [];
 async function leaderboardRequest(method='GET', entry=null){
- const url=leaderboardURL.replace(/\/$/,'')+'/rest/v1/gum_scores'+(method==='GET'?'?select=initials,score,floor&order=score.desc,floor.desc&limit=10':'');
- const response=await fetch(url,{method,headers:{apikey:leaderboardKey,Authorization:'Bearer '+leaderboardKey,'Content-Type':'application/json',Prefer:'return=minimal'},...(entry?{body:JSON.stringify(entry)}:{})});
- if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
- return method==='GET'?response.json():null;
+ const base=leaderboardURL.replace(/\/$/,'')+'/rest/v1/gum_scores';
+ const headers={apikey:leaderboardKey,Authorization:'Bearer '+leaderboardKey,'Content-Type':'application/json'};
+ if(method==='POST'){
+  const response=await fetch(base+'?select=id,initials,score,floor',{method,headers:{...headers,Prefer:'return=representation'},body:JSON.stringify(entry)});
+  if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
+  const result=await response.json();return result[0];
+ }
+ const entries=[];let offset=0;
+ while(true){
+  const response=await fetch(base+'?select=id,initials,score,floor&order=score.desc,floor.desc,id.asc&limit=500&offset='+offset,{headers});
+  if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
+  const page=await response.json();if(!page.length)break;
+  entries.push(...page);offset+=page.length;
+ }
+ return entries;
 }
-function renderSharedRows(rows,entries){
+function renderSharedRows(rows,entries,selected=null){
  rows.replaceChildren();
  entries.forEach((r,i)=>{
   const tr=document.createElement('tr');
+  if(selected && (r===selected || (selected.id!=null && r.id!=null && String(r.id)===String(selected.id))))tr.classList.add('arcadeNewScore');
   [i+1,r.initials,Number(r.score).toLocaleString(),r.floor].forEach((v,col)=>{
     const td=document.createElement('td');td.textContent=v;
     if(i===0 && col===1){
@@ -5050,33 +5062,49 @@ function renderSharedRows(rows,entries){
 async function refreshShared(rows,note){
  if(!sharedEnabled)return;
  note.textContent='LOADING GLOBAL SCORES…';
- try{sharedScores=await leaderboardRequest();renderSharedRows(rows,sharedScores);note.textContent='GLOBAL HIGH SCORES';}
- catch(e){note.textContent='GLOBAL SCORES UNAVAILABLE · TRY AGAIN LATER';renderSharedRows(rows,sharedScores);}
+ try{sharedScores=await leaderboardRequest();if(rows.dataset.submitting)return;renderSharedRows(rows,sharedScores);note.textContent='GLOBAL HIGH SCORES';}
+ catch(e){if(rows.dataset.submitting)return;note.textContent='GLOBAL SCORES UNAVAILABLE · TRY AGAIN LATER';renderSharedRows(rows,sharedScores);}
 }
 const arcadeKey='wrigleys-gum-drop-high-scores-v1';
 let arcadeScores=[];
 try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
-function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);}
+function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor);}
 function showArcadeResults(won=false){
   hideCombo();
   for(const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
   const screen=$('resultScreen');
   const panel=screen.querySelector('.panel');
   panel.classList.add('arcadePanel');
-  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
+  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE SCORE</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
   renderSharedRows(rows,rankedScores());
   if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='BE THE FIRST TO SET A SCORE';tr.append(td);rows.append(tr);}
   const input=$('arcadeInitials');
   input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
-  $('arcadeForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(state!=='out'||!/^[A-Z]{3}$/.test(input.value))return;
-    const submit=$('arcadeForm').querySelector('button');if(submit.disabled)return;submit.disabled=true;
-    if(sharedEnabled){try{await leaderboardRequest('POST',{initials:input.value,score,floor});}catch(err){panel.querySelector('.arcadeNote').textContent='COULD NOT SAVE GLOBAL SCORE · TRY AGAIN';submit.disabled=false;return;}}
-    arcadeScores.push({initials:input.value,score,floor});arcadeScores=rankedScores();
+  const form=$('arcadeForm');
+  const note=panel.querySelector('.arcadeNote');
+  let saved=false;
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(state!=='out')return;
+    if(saved){
+      screen.classList.add('hidden');runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();return;
+    }
+    if(!/^[A-Z]{3}$/.test(input.value))return;
+    const submit=form.querySelector('button');if(submit.disabled)return;submit.disabled=true;input.disabled=true;rows.dataset.submitting='true';
+    const localEntry={initials:input.value,score,floor};let remoteEntry=null;
+    if(sharedEnabled){try{remoteEntry=await leaderboardRequest('POST',localEntry);}catch(err){note.textContent='COULD NOT SAVE GLOBAL SCORE · TRY AGAIN';submit.disabled=false;input.disabled=false;delete rows.dataset.submitting;return;}}
+    arcadeScores.push(localEntry);arcadeScores=rankedScores();
     try{localStorage.setItem(arcadeKey,JSON.stringify(arcadeScores));}catch(err){console.warn('Leaderboard could not be saved persistently',err);}
-    screen.classList.add('hidden');runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();
+    saved=true;
+    if(sharedEnabled){
+      try{sharedScores=await leaderboardRequest();if(!remoteEntry || !sharedScores.some(r=>String(r.id)===String(remoteEntry.id)))throw Error('Saved score not returned');renderSharedRows(rows,sharedScores,remoteEntry);note.textContent='GLOBAL HIGH SCORES · YOUR SCORE HIGHLIGHTED';}
+      catch(err){renderSharedRows(rows,rankedScores(),localEntry);note.textContent='SCORE SAVED · GLOBAL RANK UNAVAILABLE · SHOWING LOCAL RANK';}
+    }else{renderSharedRows(rows,rankedScores(),localEntry);note.textContent='YOUR SCORE HIGHLIGHTED · SCORES SAVED ON THIS DEVICE';}
+    form.querySelector('label').hidden=true;input.hidden=true;input.style.display='none';submit.textContent='PLAY AGAIN';submit.disabled=false;
+    submit.focus({preventScroll:true});
+    const selectedRow=rows.querySelector('.arcadeNewScore');const scroller=rows.closest('.arcadeTable');
+    if(selectedRow&&scroller){const r=selectedRow.getBoundingClientRect(),c=scroller.getBoundingClientRect();scroller.scrollTop+=r.top-c.top-(scroller.clientHeight-r.height)/2;}
   });
   screen.classList.remove('hidden');input.focus();refreshShared(rows,panel.querySelector('.arcadeNote'));
 }
@@ -5264,7 +5292,7 @@ function animate() {
   const rawDt=clock.getDelta();
   const dt=Math.min(rawDt,.10);
 
-  if (startupPreparing || scoreboardPaused) return;
+  if (startupPreparing || scoreboardPaused || restartPending) return;
   refreshRunControls();
   tickGameTimers(dt);
   if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
@@ -6441,6 +6469,7 @@ guideToggle.setAttribute('aria-pressed','false');
 guideToggle.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:3;margin:0;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
 $('hud').append(guideToggle);
 function toggleGuide(){
+ if(restartPending)return;
  aimGuideEnabled = !aimGuideEnabled;
  renderGuideLabel();
  guideToggle.setAttribute('aria-pressed',String(aimGuideEnabled));
@@ -6481,22 +6510,28 @@ const skinOptions=gumSkins.map((skin,i)=>{
  const name=document.createElement('span');name.textContent=skin.name+' ['+skin.key+']';name.style.whiteSpace='nowrap';
  b.append(iconWrap,name); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
 });
+let skinCloseTimer;
 function setSkinMenu(open){
+ clearTimeout(skinCloseTimer);
  skinMenu.hidden=!open;skinButton.setAttribute('aria-expanded',String(open));
  skinButton.style.background=open?'#ee4145':'#fffdf1';skinButton.style.color=open?'#fffdf1':'#174b45';
  if(open && document.pointerLockElement===renderer.domElement) document.exitPointerLock?.();
 }
-function selectGumSkin(i){
+function selectGumSkin(i, preview=true){
+ if(restartPending || scoreboardPaused)return;
  selectedGumSkin=i; M.gum.color.set(gumSkins[i].color);
  skinOptions.forEach((b,j)=>{b.style.background=j===i?'#174b45':'#fffdf1';b.style.color=j===i?'#fffdf1':'#174b45';b.setAttribute('aria-pressed',String(j===i));});
- setSkinMenu(false);
+ if(preview){
+   setSkinMenu(true);
+   skinCloseTimer=setTimeout(()=>setSkinMenu(false),1000);
+ }else setSkinMenu(false);
 }
 skinButton.addEventListener('click',()=>setSkinMenu(skinMenu.hidden));
-skinUI.append(skinMenu,skinButton);$('hud').append(skinUI);selectGumSkin(0);
+skinUI.append(skinMenu,skinButton);$('hud').append(skinUI);selectGumSkin(0,false);
 const skinVisibility=new MutationObserver(()=>{skinUI.hidden=$('crosshair').classList.contains('hidden');if(skinUI.hidden)setSkinMenu(false);});
 skinVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
 document.addEventListener('keydown',e=>{
- if(e.repeat||scoreboardPaused||state!=='aiming'||charging)return;
+ if(e.repeat||scoreboardPaused||restartPending||state!=='aiming'||charging)return;
  const key=e.code.replace(/^(Digit|Numpad)/,'');
  if(key==='2'){e.preventDefault();setSkinMenu(skinMenu.hidden);}
  else if(/^[3-6]$/.test(key)){e.preventDefault();selectGumSkin(Number(key)-3);}
@@ -6514,6 +6549,8 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 .arcadeTable table{width:100%;border-collapse:collapse;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;}
 .arcadeTable th,.arcadeTable td{padding:6px 4px;border-bottom:1px solid #92a58f;text-align:center;}
 .arcadeTable th{font-size:10px;letter-spacing:1px;}
+.arcadeTable tr.arcadeNewScore td{background:#ee4145!important;color:#fffdf1!important;}
+.arcadeTable tr.arcadeNewScore svg :is(path,ellipse){fill:#fffdf1!important;}
 #arcadeForm{display:grid;justify-items:center;gap:9px;font-size:12px;font-weight:900;letter-spacing:1px;}
 #arcadeInitials{width:150px;background:#fffdf1;color:#ee4145;border:2px solid #174b45;border-radius:9px;text-align:center;font:900 32px 'DM Sans',sans-serif;letter-spacing:8px;padding:7px 0 7px 8px;text-transform:uppercase;}
 #arcadeForm button{margin:4px 0 0;background:#ee4145;color:#fffdf1;border-color:#174b45;box-shadow:3px 4px 0 #174b45;font-size:15px;}
@@ -6539,7 +6576,7 @@ const v77Style=document.createElement('style');v77Style.textContent=`
 #scoreboardToggle:focus,#scoreboardScreen .pauseActions button:focus{outline:none!important;box-shadow:3px 4px 0 #174b45!important;}
 #scoreboardScreen .pauseActions button:not(.pauseSelected){background:#fffdf1;color:#174b45;}
 #scoreboardScreen .pauseActions button.pauseSelected{background:#ee4145;color:#fffdf1;}
-#scoreboardToggle:focus-visible{border-color:#4a7567!important;}
+#scoreboardToggle:focus-visible{border-color:#174b45!important;}
 .skinButtonTag{display:block;width:23px;height:16px;flex:none;background:#ee4145;mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;filter:drop-shadow(0 0 1px #174b45);}
 #skinUI button[aria-expanded="true"] .skinButtonTag{background:#fffdf1;}
 `;document.head.append(v77Style);
@@ -6554,7 +6591,8 @@ function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud')
 new ResizeObserver(positionRestart).observe($('shots'));addEventListener('resize',positionRestart);positionRestart();
 function refreshRunControls(){const visible=activeRun();scoreButton.hidden=!visible;restartButton.style.display=visible?'flex':'none';}
 function toggleScoreboard(){
- if(scoreboardPaused){scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');scoreButton.focus({preventScroll:true});return;}
+ if(restartPending)return;
+ if(scoreboardPaused){scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');scoreButton.blur();return;}
  if(!activeRun())return;
  scoreboardPaused=true;charging=false;power=MIN_POWER;hud();setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();
  $('comboPopup').classList.add('pausedCombo');$('pauseScore').textContent=score.toLocaleString();$('pauseFloor').textContent=floor;
@@ -6562,9 +6600,20 @@ function toggleScoreboard(){
  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
  scoreScreen.classList.remove('hidden');selectPauseAction(0);refreshShared(rows,scoreScreen.querySelector('.arcadeNote'));
 }
-function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
+function restartRun(){
+ if(restartPending||(!activeRun()&&!scoreboardPaused))return;
+ restartPending=true;charging=false;power=MIN_POWER;hud();setSkinMenu(false);
+ if(scoreboardPaused)selectPauseAction(1);
+ restartButton.classList.add('hudKeyFlash');
+ // Allow the red/white state to paint before resetting the city.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{
+ restartPending=false;restartButton.classList.remove('hudKeyFlash');restartButton.blur();
+ finishRestartRun();
+ },300)));
+}
+function finishRestartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
 scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);$('pauseRestart').addEventListener('click',restartRun);
-document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(scoreboardPaused && ['ArrowLeft','ArrowRight','Enter'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Enter')pauseButtons[pauseSelection].click();else selectPauseAction(e.code==='ArrowLeft'?0:1);return;}if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;if(restartPending){e.preventDefault();e.stopImmediatePropagation();return;}const key=e.code.replace(/^(Digit|Numpad)/,'');if(scoreboardPaused && ['ArrowLeft','ArrowRight','Enter'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Enter')pauseButtons[pauseSelection].click();else selectPauseAction(e.code==='ArrowLeft'?0:1);return;}if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
 refreshRunControls();
 
 // V83: shared red/white hover, press and selected states for HUD controls.
@@ -6584,10 +6633,10 @@ document.head.append(hudIconStyle);
 scoreButton.setAttribute('aria-controls','scoreboardScreen');
 scoreButton.setAttribute('aria-expanded','false');
 new MutationObserver(()=>scoreButton.setAttribute('aria-expanded',String(!scoreScreen.classList.contains('hidden')))).observe(scoreScreen,{attributes:true,attributeFilter:['class']});
-let restartFlashTimer;
-function flashRestart(){restartButton.classList.add('hudKeyFlash');clearTimeout(restartFlashTimer);restartFlashTimer=setTimeout(()=>restartButton.classList.remove('hudKeyFlash'),250);}
-restartButton.addEventListener('click',flashRestart);
-document.addEventListener('keydown',e=>{if(!e.repeat && ['Digit9','Numpad9'].includes(e.code) && !e.target.matches?.('input,textarea,select'))flashRestart();});
+// V89: keep a single clean scoreboard border even after keyboard focus.
+const v89Style=document.createElement('style');
+v89Style.textContent=`#scoreboardToggle:is(:focus,:focus-visible){outline:none!important;outline-offset:0!important;border-color:#174b45!important;box-shadow:3px 4px 0 #174b45!important;} #scoreboardToggle:focus-visible:not(:hover):not([aria-expanded="true"]){text-decoration:underline;text-underline-offset:3px;}`;
+document.head.append(v89Style);
 
 // V85: smaller centered Wrigley's wordmark in the gameplay HUD.
 const gameplayLogo = document.createElement('img');
