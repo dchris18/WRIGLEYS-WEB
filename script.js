@@ -1,6 +1,10 @@
 
 
 
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -4623,16 +4627,13 @@ function updateFlight(dt) {
     ) {
       p.reaction = .8;
 
-      score = Math.max(
-        0,
-        score - 50
-      );
+      const penaltyRate = difficulty === 'easy' ? .25 : difficulty === 'hard' ? .75 : .50;
+      const lost = Math.min(score, Math.round(score * penaltyRate));
+      score -= lost;
 
       hud();
 
-      popup(
-        '-50 PEDESTRIAN!'
-      );
+      popup(`-${lost.toLocaleString()} POINTS (${penaltyRate * 100}%)`);
 
       complete(false);
 
@@ -4700,44 +4701,24 @@ function result(
     document.exitPointerLock();
   }
 
-  const show = () => {
-    resultTimer = null;
-
-    $('resultEyebrow').textContent =
-      hit
-        ? perfect
-          ? 'PERFECT ROUND'
-          : 'NICE SHOT'
-        : 'ALL OUT OF GUM';
-
-    $('resultTitle').textContent =
-      hit
-        ? 'DIRECT HIT!'
-        : 'TRY AGAIN!';
-
-    $('resultDescription').textContent =
-      !hit
-        ? 'All gum used. Try this floor again!'
-        : perfect
-          ? `${comboMultiplier.toLocaleString()}× MULTIPLIER! +${points.toLocaleString()} points. ${perfectStreak} perfect round${perfectStreak === 1 ? '' : 's'} in a row!`
-          : `+${points.toLocaleString()} points! You made it in ${shotsTaken} shots.`;
-
-    $('resultButton').textContent =
-      hit
-        ? 'NEXT FLOOR'
-        : 'RETRY FLOOR';
-
-    $('resultScreen').classList.remove(
-      'hidden'
-    );
-  };
-
-  if (perfect) {
-    resultTimer =
-      setTimeout(show, 2800);
-  } else {
-    show();
+  if (hit) {
+    removeGum();
+    for (const id of ['crosshair', 'powerHud', 'aimStatus']) $(id).classList.add('hidden');
+    message('NEXT FLOOR · ' + (floor + 1));
+    resultTimer = setTimeout(() => {
+      resultTimer = null;
+      if (state !== 'success') return;
+      floor++;
+      resetLevel();
+    }, perfect ? 2800 : 1200);
+    return;
   }
+
+  $('resultEyebrow').textContent = 'ALL OUT OF GUM';
+  $('resultTitle').textContent = 'TRY AGAIN!';
+  $('resultDescription').textContent = 'All gum used. Try this floor again!';
+  $('resultButton').textContent = 'RETRY FLOOR';
+  $('resultScreen').classList.remove('hidden');
 }
 
 $('resultButton').addEventListener(
@@ -4747,11 +4728,7 @@ $('resultButton').addEventListener(
       'hidden'
     );
 
-    if (state === 'success') {
-      floor++;
-    }
-
-    resetLevel();
+    if (state === 'out') resetLevel();
   }
 );
 
@@ -6077,3 +6054,5 @@ function updateAdPlane(dt){
 adPlaneReady = true;
 
 const v54Style=document.createElement("style");v54Style.textContent="#shots .pieces{flex-wrap:wrap;max-width:min(230px,35vw);justify-content:center}";document.head.appendChild(v54Style);
+
+// V55: difficulty-based score penalties and automatic successful-floor progression.
