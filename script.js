@@ -1,10 +1,6 @@
 
 
 
-
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -313,7 +309,14 @@ const advertisementFiles = [
   "Wrigley’s Spearmint Leads the Way"
 ];
 
+let texturePending = 0, textureStarted = 0, textureFinished = 0;
 const textureLoader = new THREE.TextureLoader();
+const originalTextureLoad = textureLoader.load.bind(textureLoader);
+textureLoader.load = (url, onLoad, onProgress, onError) => {
+  texturePending++; textureStarted++;
+  const finish = callback => value => { try { callback?.(value); } finally { texturePending--; textureFinished++; } };
+  return originalTextureLoad(url, finish(onLoad), onProgress, finish(onError));
+};
 const advertisementTextures = [];
 
 let advertisementsReady = false;
@@ -2680,7 +2683,9 @@ let flight = 0;
 let wait = 0;
 let popupTime = 0;
 
-let difficulty = 'normal';
+const difficulty = 'normal';
+let aimGuideEnabled = false;
+let startupPreparing = true;
 let charging = false;
 let chargeDirection = 1;
 let aimLocked = false;
@@ -3634,8 +3639,8 @@ function updateAimStatus() {
     status.textContent =
       charging
         ? 'RELEASE TO SPIT'
-        : difficulty === 'easy'
-          ? 'EASY · RED TRAJECTORY'
+        : aimGuideEnabled
+          ? 'RED TRAJECTORY · FREE AIM'
           : 'NORMAL · FREE AIM';
 
     $('aimHint').textContent =
@@ -3885,7 +3890,7 @@ function showCombo(points) {
 
 function updateGuide() {
   const show =
-    difficulty === 'easy' &&
+    aimGuideEnabled &&
     state === 'aiming';
 
   guideLine.visible = show;
@@ -4109,32 +4114,10 @@ function resetLevel() {
   pitch = -.16;
   angles();
   state = 'intro';
-  showIntroGif();
+  if (!startupPreparing) showIntroGif();
   for (const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
   hud();
 }
-
-$('startButton').addEventListener(
-  'click',
-  () => {
-    if (state !== 'idle') return;
-
-    difficulty =
-      document.querySelector(
-        'input[name="difficulty"]:checked'
-      )?.value || 'normal';
-
-    $('startScreen').classList.add(
-      'hidden'
-    );
-
-    $('hud').classList.remove(
-      'hidden'
-    );
-
-    resetLevel();
-  }
-);
 
 // ============================================================
 // INTRO ANIMATION
@@ -4627,7 +4610,7 @@ function updateFlight(dt) {
     ) {
       p.reaction = .8;
 
-      const penaltyRate = difficulty === 'easy' ? .25 : difficulty === 'hard' ? .75 : .50;
+      const penaltyRate = .50;
       const lost = Math.min(score, Math.round(score * penaltyRate));
       score -= lost;
 
@@ -4888,6 +4871,7 @@ function animate() {
     .033
   );
 
+  if (startupPreparing) return;
   if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
   updateIntro(dt);
   updateVintageAtmosphere(dt);
@@ -4968,7 +4952,7 @@ angles();
 hud();
 animate();
 
-preloadAdvertisements();
+const startupAds = preloadAdvertisements();
 
 
 // ============================================================
@@ -5936,24 +5920,12 @@ for (const side of [-1,1]) {
 // V44: reference-matched menu geometry; gameplay remains unchanged.
 {
  const ns='http://www.w3.org/2000/svg';
- const start=document.querySelector('#startScreen .panel');
  const result=document.querySelector('#resultScreen .panel');
  function badge(panel,view,d){
    const svg=document.createElementNS(ns,'svg'); svg.setAttribute('viewBox',view); svg.setAttribute('aria-hidden','true'); svg.classList.add('menu44badge');
    svg.innerHTML=`<path d="${d}" fill="#174b45" stroke="#174b45" stroke-width="12" transform="translate(4 9)"/><path d="${d}" fill="#d8e2c8" stroke="#174b45" stroke-width="9" stroke-linejoin="round"/>`; panel.prepend(svg); return svg;
  }
  document.title="Wrigley's Gum Drop";
- start.querySelectorAll(':scope > .eyebrow, :scope > p, :scope > .small').forEach(e=>e.remove());
- const heading=start.querySelector('h1'); heading.replaceChildren(); heading.setAttribute('aria-label',"Wrigley's Gum Drop");
- const logo=document.createElementNS(ns,'svg'); logo.setAttribute('viewBox','0 0 900 1080'); logo.classList.add('menu44logo'); heading.append(logo);
- // Crop the two parts of the existing logo independently, without distorting either.
- const img=new Image(); img.onload=()=>{
-   let boxes=[[0,0,img.width,Math.round(img.height*.245)],[0,Math.round(img.height*.245),img.width,img.height]];
-   try { const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const a=ctx.getImageData(0,0,c.width,c.height).data; const rows=[];for(let y=0;y<c.height;y++){let n=0;for(let x=0;x<c.width;x++)if(a[(y*c.width+x)*4+3]>100)n++;rows.push(n);} let cut=Math.round(c.height*.245);for(let y=Math.round(c.height*.18);y<c.height*.34;y++)if(rows[y]<rows[cut])cut=y;boxes=[[0,0,c.width,cut],[0,cut,c.width,c.height]].map(([x0,y0,x1,y1])=>{let l=x1,t=y1,r=0,b=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(a[(y*c.width+x)*4+3]>30){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);}return r>l?[l,t,r,b]:[x0,y0,x1,y1];}); }catch(e){}
-   [[100,48,700,140],[205,215,490,460]].forEach(([x,y,w,h],i)=>{const [l,t,r,b]=boxes[i];const v=document.createElementNS(ns,'svg');v.setAttribute('x',x);v.setAttribute('y',y);v.setAttribute('width',w);v.setAttribute('height',h);v.setAttribute('viewBox',`${l} ${t} ${r-l} ${b-t}`);v.setAttribute('overflow','hidden');const el=document.createElementNS(ns,'image');el.setAttribute('href',img.src);el.setAttribute('width',img.width);el.setAttribute('height',img.height);v.append(el);logo.append(v);});
- }; img.src='./Icons/wrigleys_gum_drop.png';
- const normal=start.querySelector('input[value="normal"] + span strong');if(normal)normal.textContent='MEDIUM';
- badge(start,'0 0 900 1080','M 100 12 H 800 Q 850 12 850 62 V 175 Q 850 215 810 225 L 735 235 Q 700 240 725 275 C 875 465 780 615 680 685 Q 655 710 700 710 H 850 Q 890 710 890 750 V 955 Q 890 995 850 995 H 730 Q 700 995 700 1025 Q 700 1060 660 1060 H 240 Q 200 1060 200 1025 Q 200 995 170 995 H 50 Q 10 995 10 955 V 750 Q 10 710 50 710 H 200 Q 245 710 220 685 C 120 615 25 465 175 275 Q 200 240 165 235 L 90 225 Q 50 215 50 175 V 62 Q 50 12 100 12 Z');
  badge(result,'0 0 700 520','M 190 12 H 510 Q 550 12 550 52 V 62 Q 550 78 570 78 H 630 Q 690 78 690 138 V 245 Q 690 285 655 302 Q 650 305 650 320 V 370 Q 650 410 605 410 H 575 Q 550 410 550 435 V 465 Q 550 500 510 500 H 190 Q 150 500 150 465 V 435 Q 150 410 125 410 H 95 Q 50 410 50 370 V 320 Q 50 305 45 302 Q 10 285 10 245 V 138 Q 10 78 70 78 H 130 Q 150 78 150 62 V 52 Q 150 12 190 12 Z');
  const style=document.createElement('style');style.textContent=`
  #startScreen .panel,#resultScreen .panel{position:relative;isolation:isolate;background:transparent;border:0;box-shadow:none;padding:0;overflow:visible;container-type:inline-size;filter:none;}
@@ -6016,7 +5988,8 @@ const hub=planePart(new THREE.CylinderGeometry(.24,.24,.25,8),planeMetal,0,0,0,p
 const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1536;bannerCanvas.height=384;
 const bannerCtx=bannerCanvas.getContext('2d');bannerCtx.fillStyle='#fffef2';bannerCtx.fillRect(0,0,1536,384);
 const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;bannerTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-const bannerLogo=new Image();bannerLogo.onload=()=>{const s=Math.min(1320/bannerLogo.width,290/bannerLogo.height);const w=bannerLogo.width*s,h=bannerLogo.height*s;bannerCtx.drawImage(bannerLogo,(1536-w)/2,(384-h)/2,w,h);bannerTex.needsUpdate=true;};
+const bannerLogo=new Image();
+const startupBanner = new Promise(resolve => { bannerLogo.addEventListener("load",resolve,{once:true}); bannerLogo.addEventListener("error",resolve,{once:true}); });bannerLogo.onload=()=>{const s=Math.min(1320/bannerLogo.width,290/bannerLogo.height);const w=bannerLogo.width*s,h=bannerLogo.height*s;bannerCtx.drawImage(bannerLogo,(1536-w)/2,(384-h)/2,w,h);bannerTex.needsUpdate=true;};
 bannerLogo.onerror=()=>{bannerCtx.fillStyle='#ee4145';bannerCtx.font='900 150px Arial';bannerCtx.textAlign='center';bannerCtx.textBaseline='middle';bannerCtx.fillText('WRIGLEY’S',768,192);bannerTex.needsUpdate=true;};
 bannerLogo.src='./Icons/'+encodeURIComponent('Bold Red WRIGLEY’S Text.png');
 const bannerGeo=new THREE.PlaneGeometry(16,4,40,10);
@@ -6056,3 +6029,49 @@ adPlaneReady = true;
 const v54Style=document.createElement("style");v54Style.textContent="#shots .pieces{flex-wrap:wrap;max-width:min(230px,35vw);justify-content:center}";document.head.appendChild(v54Style);
 
 // V55: difficulty-based score penalties and automatic successful-floor progression.
+
+// V56: automatic startup and independent aim assist.
+const guideToggle = document.createElement('button');
+guideToggle.id = 'guideToggle';
+guideToggle.type = 'button';
+guideToggle.textContent = 'AIM GUIDE: OFF';
+guideToggle.setAttribute('aria-pressed','false');
+guideToggle.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:3;margin:0;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
+$('hud').append(guideToggle);
+function toggleGuide(){
+ aimGuideEnabled = !aimGuideEnabled;
+ guideToggle.textContent = 'AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF');
+ guideToggle.setAttribute('aria-pressed',String(aimGuideEnabled));
+ guideToggle.style.background = aimGuideEnabled?'#ee4145':'#fffdf1';
+ guideToggle.style.color = aimGuideEnabled?'#fffdf1':'#174b45';
+ updateAimStatus(); updateGuide();
+}
+guideToggle.addEventListener('click',toggleGuide);
+document.addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&state==='aiming'){toggleGuide();}});
+const guideVisibility = new MutationObserver(()=>{guideToggle.hidden = $('crosshair').classList.contains('hidden');});
+guideVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
+guideToggle.hidden=true;
+const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
+async function launchV56(){
+ const setProgress = n => window.gumLoadingProgress?.(n);
+ setProgress(.12);
+ $('hud').classList.remove('hidden');
+ resetLevel();
+ setProgress(.28);
+ let ready=false;
+ const logoReady = window.gumLoadingLogoReady || Promise.resolve();
+ Promise.allSettled([startupAds,introGifReady,startupBanner,logoReady,document.fonts?.ready]).then(()=>{ready=true;});
+ while(!ready || texturePending>0){
+   setProgress(Math.min(.92,.28+.64*textureFinished/Math.max(1,textureStarted)));
+   await startupFrame();
+ }
+ // Render and compile the initial city before revealing the intro.
+ if(renderer.compileAsync) await renderer.compileAsync(scene,camera); else renderer.compile(scene,camera);
+ renderer.render(scene,camera);
+ setProgress(1);
+ await new Promise(resolve=>setTimeout(resolve,350));
+ startupPreparing=false;
+ $('loadingScreen')?.remove();
+ showIntroGif();
+}
+launchV56().catch(e=>{console.error(e);$('loadingScreen')?.remove();$('errorText').textContent=e.message;$('errorScreen').classList.remove('hidden');});

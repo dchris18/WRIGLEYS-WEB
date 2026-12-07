@@ -1,25 +1,37 @@
 
+
+
+
+
+
+
+
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gum Spit — Spearmint City</title>
+<title>Wrigley's Gum Drop</title>
 <link rel="stylesheet" href="./style.css?v=23">
+<style>
+html,body{background:#ee4145;margin:0}#loadingScreen{position:fixed;inset:0;z-index:100;background:#ee4145;display:grid;place-items:center}#loadingLogo{width:min(76vw,1100px);max-height:45vh;object-fit:contain}#loadingFallback{color:#fffef2;font:900 clamp(36px,12vw,140px) Arial,sans-serif}#loadingTrack{position:absolute;bottom:8%;left:12%;width:76%;height:clamp(14px,2.5vh,25px);background:#fffef2;border:3px solid #fffef2;border-radius:30px;overflow:hidden}#loadingFill{height:100%;width:0;background:#ee4145;border-radius:30px;transition:width .25s ease-out}#errorScreen{z-index:101}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
 </head>
 <body>
 <main id="game">
-  <div id="hud" class="hidden">
-    <div class="stats"><div class="stat">FLOOR <b id="floor">1</b></div><div class="stat">SCORE <b id="score">0</b></div><div class="stat">WIND <b id="wind">→ 0.0</b></div></div>
-    <div id="shots" aria-label="Shots remaining"></div>
-    <div id="message">GET READY</div>
-    <div id="crosshair" class="hidden">+</div>
-    <div id="aimStatus" class="hidden">FREE AIM</div><div id="powerHud" class="hidden"><div class="powerHeading">SPIT POWER <b id="powerText">60%</b></div><div class="powerTrack"><div id="powerFill"></div></div><div class="hint" id="aimHint">HOLD CLICK TO CHARGE · RELEASE TO SPIT</div></div>
-    <div id="popup"></div><div id="comboPopup" class="hidden"><div id="comboLabel">PERFECT SHOT!</div><div id="comboMultiplier">2× COMBO</div><div id="comboPoints">+200 POINTS</div><div id="comboStreak">FIRST-SHOT BONUS!</div></div>
-  </div>
-  <div id="startScreen" class="overlay"><div class="panel"><div class="eyebrow">A VERY SERIOUS BALCONY SPORT</div><h1>GUM<br><em>SPIT!</em></h1><p>Three shots. One tiny trash can. A whole city below.</p><div class="difficulty"><div class="difficultyTitle">CHOOSE DIFFICULTY</div><div class="difficultyChoices"><label class="difficultyChoice"><input type="radio" name="difficulty" value="easy"><span><strong>EASY</strong><small>Free aim + red guide</small></span></label><label class="difficultyChoice"><input type="radio" name="difficulty" value="normal" checked><span><strong>NORMAL</strong><small>Free aim, no guide</small></span></label><label class="difficultyChoice"><input type="radio" name="difficulty" value="hard"><span><strong>HARD</strong><small>Moving aim</small></span></label></div></div><button id="startButton" disabled>LOADING CITY...</button><div class="small">Aim carefully. Pedestrians cost you 50 points.</div></div></div>
-  <div id="resultScreen" class="overlay hidden"><div class="panel"><div class="eyebrow" id="resultEyebrow">NICE SHOT</div><h2 id="resultTitle">DIRECT HIT!</h2><p id="resultDescription"></p><button id="resultButton">NEXT FLOOR</button></div></div>
-  <div id="errorScreen" class="overlay hidden"><div class="panel"><h2>GAME COULDN'T LOAD</h2><p id="errorText"></p><div class="small">Use GitHub Pages or a local server, not file://</div></div></div>
+<div id="loadingScreen"><img id="loadingLogo" alt="Wrigley's"><div id="loadingFallback" hidden>WRIGLEY’S</div><div id="loadingTrack" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadingFill"></div></div></div>
+<div id="hud" class="hidden">
+<div class="stats"><div class="stat">FLOOR <b id="floor">1</b></div><div class="stat">SCORE <b id="score">0</b></div><div class="stat">WIND <b id="wind">→ 0.0</b></div></div>
+<div id="shots" aria-label="Shots remaining"></div><div id="message">GET READY</div><div id="crosshair" class="hidden">+</div><div id="aimStatus" class="hidden">FREE AIM</div><div id="powerHud" class="hidden"><div class="powerHeading">SPIT POWER <b id="powerText">60%</b></div><div class="powerTrack"><div id="powerFill"></div></div><div class="hint" id="aimHint">HOLD CLICK TO CHARGE · RELEASE TO SPIT</div></div>
+<div id="popup"></div><div id="comboPopup" class="hidden"><div id="comboLabel">PERFECT SHOT!</div><div id="comboMultiplier">2× COMBO</div><div id="comboPoints">+200 POINTS</div><div id="comboStreak">FIRST-SHOT BONUS!</div></div></div>
+<div id="resultScreen" class="overlay hidden"><div class="panel"><div class="eyebrow" id="resultEyebrow">NICE SHOT</div><h2 id="resultTitle">DIRECT HIT!</h2><p id="resultDescription"></p><button id="resultButton">NEXT FLOOR</button></div></div>
+<div id="errorScreen" class="overlay hidden"><div class="panel"><h2>GAME COULDN'T LOAD</h2><p id="errorText"></p><div class="small">Use GitHub Pages or a local server, not file://</div></div></div>
 </main>
-<script type="module">import('./script.js?v=44').then(()=>{const b=document.getElementById('startButton');b.disabled=false;b.textContent='START SPITTING';}).catch(e=>{document.getElementById('errorText').textContent=e.message;document.getElementById('errorScreen').classList.remove('hidden');console.error(e)});</script>
+<script>
+let loadingProgress=0;window.gumLoadingProgress=n=>{loadingProgress=Math.max(loadingProgress,n);document.getElementById('loadingFill').style.width=loadingProgress*100+'%';document.getElementById('loadingTrack').setAttribute('aria-valuenow',Math.round(loadingProgress*100));};
+window.gumLoadingLogoReady=new Promise(resolve=>{const img=document.getElementById('loadingLogo');let attempt=0;img.onload=resolve;img.onerror=()=>{if(attempt++===0){img.src='./Icons/'+encodeURIComponent("Bold Cream WRIGLEY'S Logo Text (1).png");}else{img.hidden=true;document.getElementById('loadingFallback').hidden=false;resolve();}};img.src='./Icons/'+encodeURIComponent('Bold Cream WRIGLEY’S Logo Text (1).png');});
+window.gumLoadingProgress(.04);
+</script>
+<script type="module">import('./script.js?v=56').catch(e=>{document.getElementById('loadingScreen')?.remove();document.getElementById('errorText').textContent=e.message;document.getElementById('errorScreen').classList.remove('hidden');console.error(e)});</script>
 </body></html>
