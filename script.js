@@ -1,4 +1,6 @@
 
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -3883,6 +3885,7 @@ function hideCombo() {
 
 function showCombo(points) {
   const el = $('comboPopup');
+  $('comboMultiplier').classList.remove('truckCombo');
 
   $('comboLabel').textContent =
     perfectStreak === 1
@@ -4529,15 +4532,17 @@ function completeTruckBonus(){
   removeGum();
   const perfect=shotsTaken===1;
   if(perfect){perfectStreak++;comboMultiplier=2**perfectStreak;}else resetStreak();
-  score+=floor*100*roundMultiplier*(perfect?comboMultiplier:1);
+  const points=floor*100*roundMultiplier*(perfect?comboMultiplier:1);
+  score+=points;
   hud();
   for(const id of ['crosshair','powerHud','aimStatus']) $(id).classList.add('hidden');
   message('SPECIAL DELIVERY!');
-  const notice=document.createElement('div');
-  notice.style.cssText='position:absolute;z-index:4;top:36%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;color:#174b45;background:#d8e2c8;border:3px solid #174b45;border-radius:20px;box-shadow:5px 7px 0 #174b45;padding:20px 30px;font-weight:900;white-space:nowrap;';
-  notice.innerHTML='<div>INCREDIBLE SHOT!</div><div style="color:#ee4145;font-size:clamp(22px,5vw,48px)">SPECIAL DELIVERY!</div><div>+1 BONUS FLOOR · FLOOR '+(floor+2)+'</div>';
-  $('game').appendChild(notice);
-  setTimeout(()=>{notice.remove();if(state!=='truckBonus')return;floor+=2;resetLevel();},1500);
+  showCombo(points);
+  $('comboLabel').textContent='SPECIAL DELIVERY!';
+  $('comboMultiplier').textContent='+1 BONUS FLOOR';
+  $('comboMultiplier').classList.add('truckCombo');
+  $('comboStreak').textContent='SKIPPING TO FLOOR '+(floor+2);
+  resultTimer=setTimeout(()=>{resultTimer=null;if(state!=='truckBonus')return;floor+=2;resetLevel();},2800);
 }
 function updateFlight(dt) {
   if (
@@ -4728,23 +4733,35 @@ function result(
     return;
   }
 
-  $('resultEyebrow').textContent = 'ALL OUT OF GUM';
-  $('resultTitle').textContent = 'TRY AGAIN!';
-  $('resultDescription').textContent = 'All gum used. Try this floor again!';
-  $('resultButton').textContent = 'RETRY FLOOR';
-  $('resultScreen').classList.remove('hidden');
+  showArcadeResults();
 }
 
-$('resultButton').addEventListener(
-  'click',
-  () => {
-    $('resultScreen').classList.add(
-      'hidden'
-    );
-
-    if (state === 'out') resetLevel();
-  }
-);
+// V64: local arcade leaderboard and full-run restart.
+const arcadeKey='wrigleys-gum-drop-high-scores-v1';
+let arcadeScores=[];
+try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
+function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);}
+function showArcadeResults(){
+  hideCombo();
+  for(const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
+  const screen=$('resultScreen');
+  const panel=screen.querySelector('.panel');
+  panel.classList.add('arcadePanel');
+  panel.innerHTML=`<div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>GAME OVER!</h2><div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
+  $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
+  const rows=$('arcadeRows');
+  rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const value of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);});
+  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='BE THE FIRST TO SET A SCORE';tr.append(td);rows.append(tr);}
+  const input=$('arcadeInitials');
+  input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
+  $('arcadeForm').addEventListener('submit',e=>{
+    e.preventDefault();if(state!=='out'||!/^[A-Z]{3}$/.test(input.value))return;
+    arcadeScores.push({initials:input.value,score,floor});arcadeScores=rankedScores();
+    try{localStorage.setItem(arcadeKey,JSON.stringify(arcadeScores));}catch(err){console.warn('Leaderboard could not be saved persistently',err);}
+    screen.classList.add('hidden');floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();
+  });
+  screen.classList.remove('hidden');input.focus();
+}
 
 // ============================================================
 // MAIN ANIMATION LOOP
@@ -6175,6 +6192,23 @@ document.addEventListener('keydown',e=>{
  else if(/^[3-6]$/.test(key)){e.preventDefault();selectGumSkin(Number(key)-3);}
  else if(e.code==='Escape')setSkinMenu(false);
 });
+
+const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
+#comboMultiplier.truckCombo{font-size:clamp(28px,6vw,76px);}
+#resultScreen .panel.arcadePanel{width:min(520px,92vw);max-height:92dvh;aspect-ratio:auto;overflow:auto;background:#d8e2c8;border:3px solid #174b45;border-radius:22px;box-shadow:3px 3px 0 #174b45,6px 7px 0 #174b45;padding:22px;color:#174b45;container-type:normal;}
+#resultScreen .arcadePanel h2{position:static;width:auto;margin:8px 0 15px;font-size:clamp(34px,7vw,58px);color:#ee4145;letter-spacing:-2px;}
+.arcadeEyebrow{font-size:12px;font-weight:900;letter-spacing:2px;}
+.arcadeStats{display:flex;justify-content:space-around;background:#fffdf1;border:2px solid #174b45;border-radius:12px;padding:10px;margin-bottom:18px;font-size:11px;font-weight:900;}
+.arcadeStats strong{display:block;color:#ee4145;font-size:30px;}
+.arcadeTable{max-height:24dvh;overflow:auto;margin:8px 0 16px;}
+.arcadeTable table{width:100%;border-collapse:collapse;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;}
+.arcadeTable th,.arcadeTable td{padding:6px 4px;border-bottom:1px solid #92a58f;text-align:center;}
+.arcadeTable th{font-size:10px;letter-spacing:1px;}
+#arcadeForm{display:grid;justify-items:center;gap:9px;font-size:12px;font-weight:900;letter-spacing:1px;}
+#arcadeInitials{width:150px;background:#fffdf1;color:#ee4145;border:2px solid #174b45;border-radius:9px;text-align:center;font:900 32px 'DM Sans',sans-serif;letter-spacing:8px;padding:7px 0 7px 8px;text-transform:uppercase;}
+#arcadeForm button{margin:4px 0 0;background:#ee4145;color:#fffdf1;border-color:#174b45;box-shadow:3px 4px 0 #174b45;font-size:15px;}
+.arcadeNote{font-size:9px;letter-spacing:1px;margin-top:12px;color:#4a7567;font-weight:800;}
+`;document.head.append(arcadeStyle);
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
