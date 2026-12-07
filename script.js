@@ -4864,6 +4864,7 @@ function animate() {
     .033
   );
 
+  if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
   updateIntro(dt);
   updateVintageAtmosphere(dt);
   updateSwivel(dt);
@@ -5954,3 +5955,65 @@ for (const side of [-1,1]) {
  #startScreen #startButton:hover:not(:disabled),#resultScreen #resultButton:hover:not(:disabled){transform:translate(-50%,-2px);}
  `;document.head.append(style);
 }
+
+var adPlaneReady;
+
+// V52: independent skyline advertising aircraft.
+const adPlane = new THREE.Group();
+scene.add(adPlane);
+const planeRed = new THREE.MeshStandardMaterial({color:0xee4145,roughness:.85,flatShading:true});
+const planeGlass = new THREE.MeshStandardMaterial({color:0x315e65,roughness:.35,flatShading:true});
+const planeMetal = new THREE.MeshStandardMaterial({color:0x92a58f,flatShading:true});
+const planeRubber = new THREE.MeshStandardMaterial({color:0x263c43,flatShading:true});
+function planePart(geo,material,x,y,z,parent=adPlane){
+ const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m;
+}
+// Nose points along +X; wings extend along Z.
+const fuselage=planePart(new THREE.CylinderGeometry(.65,.32,4.7,8),planeRed,0,0,0);
+fuselage.rotation.z=-Math.PI/2;
+const nose=planePart(new THREE.CylinderGeometry(.36,.65,.75,8),planeRed,2.65,0,0);nose.rotation.z=-Math.PI/2;
+const canopy=planePart(new THREE.IcosahedronGeometry(1,0),planeGlass,.35,.65,0);canopy.scale.set(1.2,.65,.65);
+function planeWing(points,depth,material){
+ const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,z):s.moveTo(x,z));s.closePath();
+ const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false});const m=planePart(g,material,0,0,0);m.rotation.x=Math.PI/2;return m;
+}
+planeWing([[1.25,-.35],[.45,-4.1],[-.65,-4.1],[-.95,-.35],[-.95,.35],[-.65,4.1],[.45,4.1],[1.25,.35]],.18,planeRed);
+planeWing([[-1.65,-.2],[-2.1,-1.65],[-2.85,-1.65],[-2.8,1.65],[-2.1,1.65],[-1.65,.2]],.12,planeRed);
+const finShape=new THREE.Shape();finShape.moveTo(-1.65,.2);finShape.lineTo(-2.35,1.75);finShape.lineTo(-2.95,1.75);finShape.lineTo(-2.85,.2);finShape.closePath();
+planePart(new THREE.ExtrudeGeometry(finShape,{depth:.13,bevelEnabled:false}),planeRed,0,0,-.065);
+for(const z of [-1.15,1.15]){
+ planePart(new THREE.BoxGeometry(.13,.85,.13),planeMetal,.5,-.65,z);
+ const wheel=planePart(new THREE.CylinderGeometry(.34,.34,.23,10),planeRubber,.5,-1.08,z);wheel.rotation.x=Math.PI/2;
+}
+const propeller=new THREE.Group();propeller.position.x=3.13;adPlane.add(propeller);
+planePart(new THREE.BoxGeometry(.11,2.55,.18),planeMetal,0,0,0,propeller);
+const hub=planePart(new THREE.CylinderGeometry(.24,.24,.25,8),planeMetal,0,0,0,propeller);hub.rotation.z=Math.PI/2;
+// Canvas preserves the supplied logo's aspect ratio on the fabric.
+const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1536;bannerCanvas.height=384;
+const bannerCtx=bannerCanvas.getContext('2d');bannerCtx.fillStyle='#fffef2';bannerCtx.fillRect(0,0,1536,384);
+const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;bannerTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const bannerLogo=new Image();bannerLogo.onload=()=>{const s=Math.min(1320/bannerLogo.width,290/bannerLogo.height);const w=bannerLogo.width*s,h=bannerLogo.height*s;bannerCtx.drawImage(bannerLogo,(1536-w)/2,(384-h)/2,w,h);bannerTex.needsUpdate=true;};
+bannerLogo.onerror=()=>{bannerCtx.fillStyle='#ee4145';bannerCtx.font='900 150px Arial';bannerCtx.textAlign='center';bannerCtx.textBaseline='middle';bannerCtx.fillText('WRIGLEY’S',768,192);bannerTex.needsUpdate=true;};
+bannerLogo.src='./Icons/'+encodeURIComponent('Bold Red WRIGLEY’S Text.png');
+const bannerGeo=new THREE.PlaneGeometry(16,4,40,10);
+const banner=planePart(bannerGeo,new THREE.MeshBasicMaterial({map:bannerTex,side:THREE.DoubleSide,toneMapped:false,fog:false}),-15,0,0);
+const bannerBase=bannerGeo.attributes.position.array.slice();
+const towGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,2,0),new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,-2,0)]);
+adPlane.add(new THREE.LineSegments(towGeo,new THREE.LineBasicMaterial({color:0x4a7567})));
+let planeTravel=0;
+function updateAdPlane(dt){
+ planeTravel+=dt;
+ const t=planeTravel;
+ adPlane.position.set(-115+((45+t*8)%260),Math.max(36,camera.position.y+7),-95);
+ adPlane.position.y+=Math.sin(t*.8)*.55;
+ adPlane.rotation.z=Math.sin(t*.8)*.018;
+ propeller.rotation.x+=dt*35;
+ const a=bannerGeo.attributes.position;
+ for(let i=0;i<a.count;i++){
+  const x=bannerBase[i*3],y=bannerBase[i*3+1],u=(8-x)/16;
+  a.setXYZ(i,x,y+u*.13*Math.sin(x*.85+t*4),u*(.28*Math.sin(x*.9+t*5)+.12*Math.sin(y*1.8+t*3)));
+ }
+ a.needsUpdate=true;
+}
+
+adPlaneReady = true;
