@@ -3,7 +3,6 @@
 
 
 
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -4857,7 +4856,7 @@ function renderSharedRows(rows,entries){
       td.style.position='relative';
       const name=document.createElement('span');name.style.cssText='position:relative;display:inline-block;';name.textContent=v;
       const crown=document.createElement('span');crown.style.cssText='position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:23px;height:20px;display:block;';
-      crown.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 52" width="100%" height="100%" role="img" aria-label="First place"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#c82e36"/></svg>';
+      crown.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 52" width="100%" height="100%" role="img" aria-label="First place"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#ee4145"/></svg>';
       name.prepend(crown);td.replaceChildren(name);
     }
     tr.append(td);
@@ -6251,16 +6250,18 @@ const v54Style=document.createElement("style");v54Style.textContent="#shots{widt
 const guideToggle = document.createElement('button');
 guideToggle.id = 'guideToggle';
 guideToggle.type = 'button';
-guideToggle.textContent = 'AIM GUIDE: OFF [1]';
+const guideIcon = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" style="flex:none;vertical-align:middle" fill="none" stroke="#ee4145" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 1v5 M12 18v5 M1 12h5 M18 12h5"/><circle cx="12" cy="12" r="1.2" fill="#ee4145" stroke="none"/></svg>';
+function renderGuideLabel(){guideToggle.innerHTML=guideIcon+'<span>AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF')+' [1]</span>';}
+renderGuideLabel();
 guideToggle.setAttribute('aria-pressed','false');
 guideToggle.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:3;margin:0;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
 $('hud').append(guideToggle);
 function toggleGuide(){
  aimGuideEnabled = !aimGuideEnabled;
- guideToggle.textContent = 'AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF')+' [1]';
+ renderGuideLabel();
  guideToggle.setAttribute('aria-pressed',String(aimGuideEnabled));
- guideToggle.style.background = aimGuideEnabled?'#ee4145':'#fffdf1';
- guideToggle.style.color = aimGuideEnabled?'#fffdf1':'#174b45';
+ guideToggle.style.background = aimGuideEnabled?'#d8e2c8':'#fffdf1';
+ guideToggle.style.color = '#174b45';
  updateAimStatus(); updateGuide();
 }
 guideToggle.addEventListener('click',toggleGuide);
@@ -6346,8 +6347,9 @@ $('game').append(scoreScreen);
 function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
 function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
 const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [ESC]');
-scoreButton.innerHTML='<svg aria-hidden="true" width="19" height="17" viewBox="0 0 60 52"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#c82e36"/></svg><span>SCOREBOARD [ESC]</span>';
+scoreButton.innerHTML='<svg aria-hidden="true" width="19" height="17" viewBox="0 0 60 52"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#ee4145"/></svg><span>SCOREBOARD [ESC]</span>';
 const v77Style=document.createElement('style');v77Style.textContent=`
+#guideToggle:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;}
 #scoreboardToggle{display:flex;align-items:center;justify-content:center;gap:7px;}
 #scoreboardToggle[hidden]{display:none!important;}
 #scoreboardToggle:focus,#scoreboardScreen .pauseActions button:focus{outline:none!important;box-shadow:3px 4px 0 #174b45!important;}
@@ -6362,7 +6364,7 @@ let pauseSelection=0;
 function selectPauseAction(i){pauseSelection=i;pauseButtons.forEach((b,j)=>b.classList.toggle('pauseSelected',i===j));pauseButtons[i].focus({preventScroll:true});}
 pauseButtons.forEach((b,i)=>b.addEventListener('focus',()=>{pauseSelection=i;pauseButtons.forEach((x,j)=>x.classList.toggle('pauseSelected',i===j));}));
 const restartButton=makeHudButton('restartToggle','');
-restartButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M3 8h10a7 7 0 1 1-7 7"/></svg><span>RESTART [9]</span>';
+restartButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ee4145" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M3 8h10a7 7 0 1 1-7 7"/></svg><span>RESTART [9]</span>';
 restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
 function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud').getBoundingClientRect();restartButton.style.top=(r.bottom-h.top+12)+'px';restartButton.style.right=(h.right-r.right)+'px';}
 new ResizeObserver(positionRestart).observe($('shots'));addEventListener('resize',positionRestart);positionRestart();
