@@ -2,8 +2,6 @@
 
 
 
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -45,6 +43,9 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+let lastShadowUpdate = -Infinity;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2241,7 +2242,7 @@ function createCity(level) {
   }
 
   // Original moving traffic.
-  const kinds=level>=10?["X4","PED"]:["2X","BIG","PED","GUM"];
+  const kinds=level>=10?["X4"]:["2X","BIG","GUM"];
   const powerSlots=new Map();
   if(Math.random()<.78){const slot=Math.random()<.5?4:9;powerSlots.set(slot,kinds[Math.floor(Math.random()*kinds.length)]);if(Math.random()<.16)powerSlots.set(slot===4?9:4,kinds[Math.floor(Math.random()*kinds.length)]);}
 
@@ -3712,7 +3713,7 @@ function suggestedPitch() {
   );
 }
 
-function prepareAim() {
+function prepareAim(preserveView = false) {
   charging = false;
   power = MIN_POWER;
   chargeDirection = 1;
@@ -3736,12 +3737,10 @@ function prepareAim() {
       1.55 + (floor - 9) * .07
     );
 
-  pitch = suggestedPitch();
-
-  yaw =
-    isHard()
-      ? swivelCenter - swivelRange
-      : a.yaw;
+  if (!preserveView) {
+    pitch = suggestedPitch();
+    yaw = isHard() ? swivelCenter - swivelRange : a.yaw;
+  }
 
   angles();
 
@@ -3905,6 +3904,7 @@ function showCombo(points) {
 // TRAJECTORY PREDICTION
 // ============================================================
 
+let guideLastKey = "", guideLastBuild = -Infinity;
 function updateGuide() {
   const show =
     aimGuideEnabled &&
@@ -3913,7 +3913,11 @@ function updateGuide() {
   guideLine.visible = show;
   landingRing.visible = show;
 
-  if (!show) return;
+  if (!show) { guideLastKey = ""; return; }
+  const key = [yaw,pitch,power,wind,height,target.x,target.y,target.z,bigTarget].join("|");
+  const now = performance.now();
+  if (key === guideLastKey || now-guideLastBuild < 33) return;
+  guideLastKey=key; guideLastBuild=now;
 
   const direction =
     new THREE.Vector3();
@@ -4019,6 +4023,7 @@ function removeGum() {
 }
 
 function resetLevel() {
+  renderer.shadowMap.needsUpdate = true;
   hideIntroGif();
   hideCombo();
 
@@ -4169,9 +4174,7 @@ document.addEventListener(
       state === 'aiming' &&
       !locked
     ) {
-      message(
-        'CLICK THE GAME TO RESUME'
-      );
+      message('FREE AIM · HOLD CLICK TO CHARGE');
     }
   }
 );
@@ -4180,8 +4183,8 @@ document.addEventListener(
   'mousemove',
   e => {
     if (
-      !locked ||
       state !== 'aiming' ||
+      (!locked && e.target !== renderer.domElement) ||
       isHard()
     ) return;
 
@@ -4292,7 +4295,6 @@ renderer.domElement.addEventListener(
 
     if (!locked) {
       lockMouse();
-      return;
     }
 
     if (
@@ -4530,6 +4532,7 @@ function updateFlight(dt) {
   // Swept collision in the moving vehicle's local frame, including its floating label.
   for(const c of cars){
     if((!c.bonusTruck&&!c.powerup)||c.collected)continue;
+    if(Math.min(previous.y,projectile.position.y)>c.g.position.y+4.1 || Math.max(previous.y,projectile.position.y)<c.g.position.y-.2 || Math.min(previous.z,projectile.position.z)>c.g.position.z+2 || Math.max(previous.z,projectile.position.z)<c.g.position.z-2)continue;
     const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
     const a=new THREE.Vector3((previous.x-oldX)*c.dir,previous.y-c.g.position.y,previous.z-c.g.position.z);
     const b=new THREE.Vector3((projectile.position.x-c.g.position.x)*c.dir,projectile.position.y-c.g.position.y,projectile.position.z-c.g.position.z);
@@ -4542,9 +4545,8 @@ function updateFlight(dt) {
           if(c.powerup==='2X')roundMultiplier=2;
           if(c.powerup==='X4')roundMultiplier=4;
           if(c.powerup==='BIG'){bigTarget=true;makeBin();}
-          if(c.powerup==='PED')for(const p of pedestrians)p.g.visible=false;
           if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
-          removeGum();prepareAim();popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
+          removeGum();prepareAim(true);popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
         }
         completeTruckBonus();return;
     }
@@ -4586,6 +4588,9 @@ function updateFlight(dt) {
 
   for (const p of pedestrians) {
     if (!p.g.visible) continue;
+    const r = .7 * p.scale;
+    const pp = p.g.position;
+    if (Math.min(previous.y,projectile.position.y)>pp.y+1.3*p.scale+r || Math.max(previous.y,projectile.position.y)<pp.y-r || Math.min(previous.x,projectile.position.x)>pp.x+r || Math.max(previous.x,projectile.position.x)<pp.x-r || Math.min(previous.z,projectile.position.z)>pp.z+r || Math.max(previous.z,projectile.position.z)<pp.z-r) continue;
     const center =
       p.g.localToWorld(
         new THREE.Vector3(
@@ -4643,7 +4648,7 @@ function updateBetween(dt) {
     return;
   }
 
-  prepareAim();
+  prepareAim(true);
 
   message(
     isHard()
@@ -4671,7 +4676,7 @@ function result(
   landingRing.visible = false;
 
   if (
-    document.pointerLockElement ===
+    !hit && document.pointerLockElement ===
     renderer.domElement
   ) {
     document.exitPointerLock();
@@ -4861,7 +4866,7 @@ function animate() {
 
   const dt = Math.min(
     clock.getDelta(),
-    .033
+    .10
   );
 
   if (startupPreparing) return;
@@ -4871,10 +4876,9 @@ function animate() {
   updateSwivel(dt);
   updateCharge(dt);
   updateGuide();
-  updateCars(dt);
-  updateFlight(dt);
+  const steps=Math.max(1,Math.ceil(dt/(1/60)));
+  for(let i=0;i<steps;i++){const step=dt/steps;updateCars(step);updateFlight(step);updatePeople(step);}
   updateBetween(dt);
-  updatePeople(dt);
 
   if (popupTime > 0) {
     popupTime -= dt;
@@ -4896,6 +4900,8 @@ function animate() {
     glow.material.opacity = .82 + .16 * Math.sin(clock.elapsedTime * Math.PI * 2 / 2.8);
   }
 
+  const shadowNow=performance.now();
+  if(shadowNow-lastShadowUpdate>=100){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=shadowNow;}
   renderer.render(
     scene,
     camera
@@ -6027,20 +6033,20 @@ const v54Style=document.createElement("style");v54Style.textContent="#shots .pie
 const guideToggle = document.createElement('button');
 guideToggle.id = 'guideToggle';
 guideToggle.type = 'button';
-guideToggle.textContent = 'AIM GUIDE: OFF';
+guideToggle.textContent = 'AIM GUIDE: OFF [1]';
 guideToggle.setAttribute('aria-pressed','false');
 guideToggle.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:3;margin:0;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
 $('hud').append(guideToggle);
 function toggleGuide(){
  aimGuideEnabled = !aimGuideEnabled;
- guideToggle.textContent = 'AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF');
+ guideToggle.textContent = 'AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF')+' [1]';
  guideToggle.setAttribute('aria-pressed',String(aimGuideEnabled));
  guideToggle.style.background = aimGuideEnabled?'#ee4145':'#fffdf1';
  guideToggle.style.color = aimGuideEnabled?'#fffdf1':'#174b45';
  updateAimStatus(); updateGuide();
 }
 guideToggle.addEventListener('click',toggleGuide);
-document.addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&state==='aiming'){toggleGuide();}});
+document.addEventListener('keydown',e=>{if((e.code==='Digit1'||e.code==='Numpad1'||e.code==='KeyG')&&!e.repeat&&state==='aiming'){toggleGuide();}});
 const guideVisibility = new MutationObserver(()=>{guideToggle.hidden = $('crosshair').classList.contains('hidden');});
 guideVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
 guideToggle.hidden=true;
