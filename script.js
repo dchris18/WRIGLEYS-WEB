@@ -1,7 +1,6 @@
 
 
 
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1203,7 +1202,7 @@ function building(
       // buildings beside the player.
 
       {
-        frontGlass.push([
+        if (!(f === 0 && (kind === "shop" || kind === "cafe"))) frontGlass.push([
           xx,
           yy,
           d / 2 + .09
@@ -1468,27 +1467,24 @@ function building(
       box(g, .08, 1.88, .08, trim, px, 1.28, face + .31);
       // Street-level pots remain on the ground.
     }
-    // V53: branded storefront fascia, positioned just above the awning.
-    const phrases = ["WRIGLEY’S GUM SOLD HERE", "CHEW WRIGLEY’S", "FRESHEN UP WITH WRIGLEY’S", "WRIGLEY’S SPEARMINT GUM", "GET YOUR WRIGLEY’S HERE"];
-    const adIndex = Math.abs(Math.round(x*13 + z*7)) % phrases.length;
-    const adText = phrases[adIndex];
-    const adWidth = Math.min(w-.8, 8.2);
-    const adKey = 'v53-fascia-'+adIndex;
-    if (!signCache.has(adKey)) {
-      const c = document.createElement('canvas'); c.width=1024; c.height=160;
-      const ctx=c.getContext('2d');
-      ctx.fillStyle=adIndex%2 ? '#174b45' : '#fffef2'; ctx.fillRect(0,0,1024,160);
-      ctx.strokeStyle=adIndex%2 ? '#fffef2' : '#174b45'; ctx.lineWidth=6; ctx.strokeRect(10,10,1004,140);
-      ctx.fillStyle=adIndex%2 ? '#fffef2' : '#ee4145';
-      ctx.font='900 76px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(adText,512,82,960);
-      const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+    // V54: large, high-contrast stacked storefront advertisements.
+    const phrases = [["WRIGLEY’S","GUM SOLD HERE"],["CHEW","WRIGLEY’S"],["FRESHEN UP","WITH WRIGLEY’S"],["WRIGLEY’S","SPEARMINT GUM"],["GET YOUR","WRIGLEY’S HERE"]];
+    const adIndex=Math.abs(Math.round(x*13+z*7))%phrases.length;
+    const adWidth=w-.65, adHeight=Math.max(.8,Math.min(h-.65,5.65)-3.12);
+    const adY=3.12+adHeight/2;
+    const adKey='v54-fascia-'+adIndex+'-'+Math.round(adWidth/adHeight*10);
+    if(!signCache.has(adKey)){
+      const c=document.createElement('canvas');c.width=1536;c.height=Math.round(1536*adHeight/adWidth);
+      const ctx=c.getContext('2d'), H=c.height;
+      ctx.fillStyle=adIndex%2?'#174b45':'#fffef2';ctx.fillRect(0,0,c.width,H);
+      ctx.strokeStyle=adIndex%2?'#fffef2':'#174b45';ctx.lineWidth=9;ctx.strokeRect(14,14,c.width-28,H-28);
+      ctx.fillStyle=adIndex%2?'#fffef2':'#ee4145';ctx.textAlign='center';ctx.textBaseline='middle';
+      phrases[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
+      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
       signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
     }
-    const adHeight=.78;
-    box(g,adWidth+.12,adHeight+.12,.12,M.cream,0,3.65,face+.15);
-    const fascia=new THREE.Mesh(new THREE.PlaneGeometry(adWidth,adHeight),signCache.get(adKey));
-    fascia.position.set(0,3.65,face+.23); g.add(fascia);
+    box(g,adWidth+.08,adHeight+.08,.12,M.cream,0,adY,face+.24);
+    const fascia=new THREE.Mesh(new THREE.PlaneGeometry(adWidth,adHeight),signCache.get(adKey));fascia.position.set(0,adY,face+.32);g.add(fascia);
     // The opposite facade already has its own shop sign.
     const aw = w - .35, stripes = Math.max(6, Math.round(aw / .8));
     for (let i = 0; i < stripes; i++) {
@@ -1824,9 +1820,10 @@ function carQuad(g, points, material) {
   const mesh = new THREE.Mesh(geo,material); g.add(mesh); return mesh;
 }
 carGlass.side = THREE.DoubleSide;
-function car(x,z,m,dir=1) {
+function car(x,z,m,dir=1,powerup=null) {
   const g = new THREE.Group(); city.add(g);
-  const type = Math.floor(rand()*3), paint=carPaints[Math.floor(rand()*carPaints.length)];
+  const randomType = Math.floor(rand()*3), randomPaint=carPaints[Math.floor(rand()*carPaints.length)];
+  const type=powerup?2:randomType, paint=powerup?M.teal:randomPaint;
   const truck=type===2, suv=type===0;
   const L=truck?4.8:suv?4.1:3.8, W=truck?2.05:1.85, half=L/2, w=W/2;
   const radius=truck?.43:.38, axle=half-.85;
@@ -1884,7 +1881,20 @@ function car(x,z,m,dir=1) {
   g.position.set(dir*(u-trafficLength/2),.10,z);
   g.rotation.y=dir<0?Math.PI:0;
   const cruise=2.6+rand()*1.95;
-  cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise});
+  const c={g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise};
+  if(powerup){
+    c.powerup=powerup;c.previousX=g.position.x;
+    c.rim=new THREE.Group();c.rim.position.set(-1.5,1.55,0);g.add(c.rim);
+    c.rimMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9});
+    for(const side of [-1,1]){box(c.rim,1.55,.055,.055,c.rimMat,0,0,side*.82);box(c.rim,.055,.055,1.64,c.rimMat,side*.775,0,0);}
+    c.glowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.65});
+    box(g,1.55,.025,1.64,c.glowMat,-1.5,1.10,0);
+    c.glowLight=new THREE.PointLight(0xee4145,4,3);c.glowLight.position.set(-1.5,1.45,0);g.add(c.glowLight);
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d');ctx.font='900 176px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#fffef2';ctx.lineWidth=13;ctx.strokeText(powerup,256,128);ctx.fillStyle='#ee4145';ctx.fillText(powerup,256,128);
+    const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+    c.label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));c.label.scale.set(3.5,1.75,1);c.label.position.set(-1.5,3.0,0);g.add(c.label);
+  }
+  cars.push(c);
 }
 
 // ============================================================
@@ -2206,6 +2216,7 @@ function createCity(level) {
   }
 
   // Original moving traffic.
+  const powerKind=level%3===2?["2X","BIG","PED","GUM"][Math.floor(Math.random()*4)]:null;
 
   for (let i = 0; i < 13; i++) {
     if ((level - 1) % 3 === 0 && i === 7) {
@@ -2223,18 +2234,19 @@ function createCity(level) {
         M.orange,
         M.teal
       ]),
-      i % 2 ? 1 : -1
+      i % 2 ? 1 : -1,
+      i===7?powerKind:null
     );
   }
 
   // Shift the entire near lane together, preserving safe vehicle spacing.
-  const bonus = cars.find(c => c.bonusTruck);
+  const bonus = cars.find(c => c.bonusTruck || c.powerup);
   if (bonus) {
     const shift = trafficLength / 2 - 28 - bonus.u;
     for (const c of cars.filter(c => c.dir === bonus.dir)) {
       c.u = ((c.u + shift) % trafficLength + trafficLength) % trafficLength;
       c.g.position.x = c.dir * (c.u - trafficLength / 2);
-      if (c.bonusTruck) c.previousX = c.g.position.x;
+      if (c.bonusTruck || c.powerup) c.previousX = c.g.position.x;
     }
   }
 
@@ -2513,7 +2525,7 @@ function updatePeople(dt) {
   dt=clamp(dt,0,.05);
   if(pedestrianRoutesDirty) rebuildPedestrianRoutes();
   for(const p of pedestrians) {
-    if(!p.route) continue;
+    if(!p.g.visible || !p.route) continue;
     const pos=p.g.position,r=p.route;
     let moved=0;
     if(p.reaction>0) p.reaction=Math.max(0,p.reaction-dt);
@@ -2554,7 +2566,7 @@ function updateCars(dt) {
     });
     lane.forEach((c,i)=>{
       const move=moves[i]; c.speed=dt>0?move/dt:c.speed;
-      if(c.bonusTruck){
+      if(c.bonusTruck || (c.powerup && !c.collected)){
         c.previousX=c.g.position.x;
         const wave=Math.sin(performance.now()*Math.PI*2/2800);
         c.rim.scale.set(1+wave*.12,1,1+wave*.12);
@@ -2576,6 +2588,7 @@ function updateCars(dt) {
 let floor = 1;
 let score = 0;
 let shots = 3;
+let gumCapacity=3, shotsTaken=0, roundMultiplier=1, bigTarget=false;
 let power = 10;
 let wind = 0;
 let height = 12;
@@ -2903,6 +2916,15 @@ function makeBin() {
   bin.clear();
 
   bin.position.copy(target);
+  if(bigTarget){
+    const w=3.6,d=2.5,h=1.5;
+    box(bin,w,.18,d,M.dark,0,.12,0);
+    for(const side of [-1,1]){box(bin,w,h,.15,M.teal,0,h/2,side*d/2);box(bin,.15,h,d,M.teal,side*w/2,h/2,0);}
+    const glow=new THREE.Group();glow.name='glow';glow.position.y=1.73;bin.add(glow);
+    glow.material=new THREE.MeshBasicMaterial({color:0xffd886,transparent:true,opacity:.9});
+    for(const side of [-1,1]){box(glow,w,.055,.055,glow.material,0,0,side*d/2);box(glow,.055,.055,d,glow.material,side*w/2,0,0);}
+    return;
+  }
 
   cyl(
     bin,
@@ -3558,7 +3580,7 @@ function hud() {
     '<div class="pieces">' +
 
     Array.from(
-      { length: 3 },
+      { length: gumCapacity },
 
       (_, i) =>
         `<div class="piece ${
@@ -3634,7 +3656,7 @@ function suggestedPitch() {
     Math.hypot(dx, dz);
 
   const dy =
-    target.y + 1.38 -
+    target.y + (bigTarget?1.5:1.38) -
     (camera.position.y - .12);
 
   const speed = 5 + 65 * .24;
@@ -4030,7 +4052,7 @@ function resetLevel() {
 
   sun.shadow.camera.updateProjectionMatrix();
 
-  shots = 3;
+  gumCapacity=3+Math.floor(floor/5); shots= gumCapacity; shotsTaken=0; roundMultiplier=1; bigTarget=false;
   power = MIN_POWER;
   charging = false;
 
@@ -4332,7 +4354,7 @@ function spit() {
     shots <= 0
   ) return;
 
-  shots--;
+  shots--; shotsTaken++;
 
   hud();
 
@@ -4426,10 +4448,10 @@ function complete(hit) {
 
   if (hit) {
     const perfect =
-      shots === 2;
+      shotsTaken === 1;
 
     let points =
-      floor * 100;
+      floor * 100 * roundMultiplier;
 
     if (perfect) {
       perfectStreak++;
@@ -4463,7 +4485,7 @@ function complete(hit) {
     return;
   }
 
-  if (shots === 2) {
+  if (shotsTaken === 1) {
     resetStreak();
   }
 
@@ -4488,9 +4510,9 @@ function completeTruckBonus(){
   charging=false;
   guideLine.visible=false;
   removeGum();
-  const perfect=shots===2;
+  const perfect=shotsTaken===1;
   if(perfect){perfectStreak++;comboMultiplier=2**perfectStreak;}else resetStreak();
-  score+=floor*100*(perfect?comboMultiplier:1);
+  score+=floor*100*roundMultiplier*(perfect?comboMultiplier:1);
   hud();
   for(const id of ['crosshair','powerHud','aimStatus']) $(id).classList.add('hidden');
   message('SPECIAL DELIVERY!');
@@ -4525,21 +4547,30 @@ function updateFlight(dt) {
 
   // Test the moving hopper at the exact downward crossing of its opening.
   for(const c of cars){
-    if(!c.bonusTruck || velocity.y>=0) continue;
-    const top=c.g.position.y+3.22;
+    if((!c.bonusTruck && !c.powerup) || c.collected || velocity.y>=0) continue;
+    const top=c.g.position.y+(c.powerup?1.31:3.22);
     if(previous.y>top && projectile.position.y<=top){
       const t=(previous.y-top)/(previous.y-projectile.position.y);
       const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
       const truckX=lerp(oldX,c.g.position.x,t);
       const localX=(lerp(previous.x,projectile.position.x,t)-truckX)*c.dir;
       const localZ=lerp(previous.z,projectile.position.z,t)-c.g.position.z;
-      if(localX>-2.85 && localX<.88 && Math.abs(localZ)<.94){
+      if(c.powerup ? localX>-2.25 && localX<-.75 && Math.abs(localZ)<.82 : localX>-2.85 && localX<.88 && Math.abs(localZ)<.94){
+        if(c.powerup){
+          c.collected=true;c.rim.visible=false;c.label.visible=false;c.glowLight.visible=false;c.glowMat.opacity=0;
+          shots=Math.min(gumCapacity,shots+1);shotsTaken--;
+          if(c.powerup==='2X')roundMultiplier=2;
+          if(c.powerup==='BIG'){bigTarget=true;makeBin();}
+          if(c.powerup==='PED')for(const p of pedestrians)p.g.visible=false;
+          if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
+          removeGum();prepareAim();popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
+        }
         completeTruckBonus();return;
       }
     }
   }
   const opening =
-    target.y + 1.38;
+    target.y + (bigTarget?1.5:1.38);
 
   if (
     previous.y > opening &&
@@ -4566,10 +4597,7 @@ function updateFlight(dt) {
     );
 
     if (
-      Math.hypot(
-        x - target.x,
-        z - target.z
-      ) < .55
+      (bigTarget ? Math.abs(x-target.x)<1.65 && Math.abs(z-target.z)<1.10 : Math.hypot(x-target.x,z-target.z)<.55)
     ) {
       complete(true);
       return;
@@ -4689,10 +4717,10 @@ function result(
 
     $('resultDescription').textContent =
       !hit
-        ? 'Three shots used. Try this floor again!'
+        ? 'All gum used. Try this floor again!'
         : perfect
           ? `${comboMultiplier.toLocaleString()}× MULTIPLIER! +${points.toLocaleString()} points. ${perfectStreak} perfect round${perfectStreak === 1 ? '' : 's'} in a row!`
-          : `+${points.toLocaleString()} points! You made it in ${3 - shots} shots.`;
+          : `+${points.toLocaleString()} points! You made it in ${shotsTaken} shots.`;
 
     $('resultButton').textContent =
       hit
@@ -4909,7 +4937,7 @@ function animate() {
 
   if (glow) {
     const pulse = 1 + Math.sin(clock.elapsedTime * Math.PI * 2 / 2.8) * .12;
-    glow.scale.set(pulse, pulse, 1);
+    glow.scale.set(pulse, bigTarget?1:pulse, bigTarget?pulse:1);
     glow.position.y = 1.73;
     glow.material.opacity = .82 + .16 * Math.sin(clock.elapsedTime * Math.PI * 2 / 2.8);
   }
@@ -6030,10 +6058,10 @@ let planeTravel=0;
 function updateAdPlane(dt){
  planeTravel+=dt;
  const t=planeTravel;
- const orbit = t * .075 - Math.PI / 6;
+ const orbit = -t * .075 + Math.PI / 6;
  const rx = 108, rz = 46;
  adPlane.position.set(rx*Math.sin(orbit),Math.max(43,camera.position.y+14),-91-rz*Math.cos(orbit));
- const vx = rx*Math.cos(orbit), vz = rz*Math.sin(orbit);
+ const vx = -rx*Math.cos(orbit), vz = -rz*Math.sin(orbit);
  adPlane.rotation.y = -Math.atan2(vz,vx);
  adPlane.position.y+=Math.sin(t*.8)*.55;
  adPlane.rotation.z=Math.sin(t*.8)*.018;
@@ -6047,3 +6075,5 @@ function updateAdPlane(dt){
 }
 
 adPlaneReady = true;
+
+const v54Style=document.createElement("style");v54Style.textContent="#shots .pieces{flex-wrap:wrap;max-width:min(230px,35vw);justify-content:center}";document.head.appendChild(v54Style);
