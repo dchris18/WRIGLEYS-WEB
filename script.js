@@ -1,10 +1,6 @@
 
 
 
-
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -702,31 +698,33 @@ function populateAdvertisements() {
 
   advertisementBag = [];
 
-  // V75: keep vintage ads near the main street and balcony only.
-  // Half the previous placement probabilities; distant blocks get none.
+  // V76: prioritize visible central locations and reserve spacing across ad types.
+  const occupied = [];
+  const candidates = [];
   for (const b of placedBuildings) {
     if (b.spawnBuilding || b.hasStorefrontSign) continue;
-    if (Math.hypot(b.x, b.z + 4.66) > 105 || b.z < -80) continue;
-
-    const chance = adRand();
-    if (b.nearPlayer) {
-      if (chance < (b.primaryNeighbor ? .5 : .30)) {
-        wallAdvertisement(b);
-      } else if (!b.primaryNeighbor && chance < .425) {
-        rooftopBillboard(b);
-      }
-    } else if (chance < .15) {
-      wallAdvertisement(b);
-    } else if (chance < .23 && b.h > 9) {
-      rooftopBillboard(b);
-    }
+    if (Math.abs(b.x)>95 || b.z < -115 || b.z>22) continue;
+    const distance=Math.hypot(b.x,b.z+4.66);
+    if(distance>130) continue;
+    candidates.push({x:b.x,z:b.z,b,priority:distance+adRand()*48});
   }
-
-  for (const x of [-62, -27, 27, 62]) {
-    if (adRand() < .4) streetBillboard(x, -23, (adRand() - .5) * .3);
+  for(const x of [-48,-23,23,48]) {
+    candidates.push({x,z:-23,priority:Math.abs(x)+18+adRand()*40});
   }
-  for (const x of [-40, 40]) {
-    if (adRand() < .3) streetBillboard(x, -45);
+  for(const x of [-35,35]) {
+    candidates.push({x,z:-45,priority:Math.abs(x)+38+adRand()*40});
+  }
+  candidates.sort((a,b)=>a.priority-b.priority);
+  const limit=7+Math.floor(adRand()*3);
+  for(const c of candidates){
+    if(occupied.length>=limit) break;
+    if(occupied.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<23)) continue;
+    if(placedBuildings.some(b=>b.hasStorefrontSign&&Math.hypot(c.x-b.x,c.z-b.z)<(c.b?16:10))) continue;
+    if(c.b){
+      if(!c.b.nearPlayer&&c.b.h>12&&adRand()<.22) rooftopBillboard(c.b);
+      else wallAdvertisement(c.b);
+    }else streetBillboard(c.x,c.z,(adRand()-.5)*.2);
+    occupied.push(c);
   }
 }
 
@@ -1033,12 +1031,37 @@ function windowPlanter(parent,x,y,z,width=.95,depth=.40) {
     salt: 9803
   });
 }
-function simplifyDistantPlant(g,isTree){
+function simplifyDistantPlant(g,isTree,distance){
+  if(distance<48)return;
   const leaves=g.children.filter(o=>o.isMesh&&botanicalMaterials.includes(o.material));
   if(!leaves.length)return;
-  if(!isTree){const main=leaves.reduce((a,b)=>a.scale.lengthSq()>b.scale.lengthSq()?a:b);const material=main.material;g.clear();botanicalPart(g,botanicalGeo.ico,material,0,.55,0,1.42,.88,1.05);}
-  else {for(const o of leaves)if(o.geometry===botanicalGeo.round)o.geometry=botanicalGeo.ico;}
+  const far=distance>105;
+  const q=botanicalGeo;
+  // Keep silhouettes and palette; remove small berry/branch details first.
+  for(const o of [...g.children]){
+    if(!o.isMesh)continue;
+    if(!isTree&&!botanicalMaterials.includes(o.material)){g.remove(o);continue;}
+    if(o.geometry===q.round)o.geometry=q.ico;
+    if(isTree&&far&&o.material===botanicalBark&&o.position.x!==0)g.remove(o);
+    if(isTree&&far&&o.material===botanicalBark&&o.position.x===0&&o.quaternion.x!==0)g.remove(o);
+    if(isTree&&far&&o.geometry===q.tier){
+      o.geometry=q.lowTier||(q.lowTier=new THREE.CylinderGeometry(.44,1,1,5,1));
+    }
+    if(isTree&&far&&o.geometry===q.cone){
+      o.geometry=q.lowCone||(q.lowCone=new THREE.CylinderGeometry(.035,1,1,5,1));
+    }
+  }
+  if(!isTree&&far){
+    const main=leaves.reduce((a,b)=>a.scale.lengthSq()>b.scale.lengthSq()?a:b);
+    const other=leaves.find(o=>o!==main);
+    g.clear();
+    botanicalPart(g,q.ico,main.material,0,.62,0,1.34,.86,1.02);
+    if(other)botanicalPart(g,q.ico,other.material,-.72,.43,.12,.67,.54,.68);
+  }
   g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+}
+function plantViewDistance(x,z,level){
+  return Math.hypot(x,z+4.66,12+(level-1)*6);
 }
 function tree(x,z,size=1,family='mixed') {
   if(!furnitureClear(x,z,1.85*size))return;
@@ -1046,7 +1069,7 @@ function tree(x,z,size=1,family='mixed') {
   g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);
   g.rotation.y=r()*Math.PI*2;city.add(g);
   botanicalTree(g,r,pickTreeStyle(r,family));
-  if(floor>5&&Math.hypot(x,z)>125)simplifyDistantPlant(g,true);
+  if(floor>5)simplifyDistantPlant(g,true,plantViewDistance(x,z,floor));
   botanicalSites.push({x,z,r:1.8*size});
 }
 function shrub(x,z,size=.95,family='mixed') {
@@ -1054,7 +1077,7 @@ function shrub(x,z,size=.95,family='mixed') {
   const r=botanicalRandom(x,z,7103),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.set(size*1.35,size*.9,size*1.35);city.add(g);
   lawnBush(g,r);
-  if(floor>5&&Math.hypot(x,z)>125)simplifyDistantPlant(g,false);
+  if(floor>5)simplifyDistantPlant(g,false,plantViewDistance(x,z,floor));
   botanicalSites.push({x,z,r:1.65*size});
 }
 function planter(x,z,kind='shrub') {
@@ -5478,8 +5501,8 @@ function v17CreateSkyline(level) {
     // Preserve detailed windows on the nearer outskirts.
     // Faraway buildings use fewer windows for performance.
 
-    const floorSpacing = detailed ? 3.2 : (level>5?6.4:4.8);
-    const windowSpacing = detailed ? 2.7 : (level>5?5.8:4.4);
+    const floorSpacing = 3.2;
+    const windowSpacing = 2.7;
 
     const rows = Math.max(
       1,
@@ -5516,8 +5539,8 @@ function v17CreateSkyline(level) {
             x: xx,
             y,
             z: z + side * (d / 2 + .065),
-            w: detailed ? 1.25 : 1.8,
-            h: detailed ? 1.55 : 2,
+            w: 1.25,
+            h: 1.55,
             d: .13
           });
         }
@@ -5539,8 +5562,8 @@ function v17CreateSkyline(level) {
             y,
             z: zz,
             w: .13,
-            h: detailed ? 1.55 : 2,
-            d: detailed ? 1.25 : 1.8
+            h: 1.55,
+            d: 1.25
           });
         }
       }
@@ -5929,12 +5952,13 @@ function v32Landscape(level) {
       g.scale.set(size*1.35,size*.9,size*1.35);
       lawnBush(g,random);
     }
-    if(level>5 && (!near || Math.hypot(x,z)>125)) simplifyDistantPlant(g,isTree);
+    if(level>5) simplifyDistantPlant(g,isTree,plantViewDistance(x,z,level));
     g.updateMatrixWorld(true);
     g.traverse(o=>{
       if(!o.isMesh)return;
-      const key=`${o.geometry.id}:${o.material.id}:${near}`;
-      if(!batches.has(key))batches.set(key,{geo:o.geometry,mat:o.material,near,matrices:[]});
+      const shadow=near && (level<=5 || plantViewDistance(x,z,level)<48);
+      const key=`${o.geometry.id}:${o.material.id}:${shadow}`;
+      if(!batches.has(key))batches.set(key,{geo:o.geometry,mat:o.material,near:shadow,matrices:[]});
       batches.get(key).matrices.push(o.matrixWorld.clone());
     });
     temp.remove(g);reserve(x,z,radius+.35);
