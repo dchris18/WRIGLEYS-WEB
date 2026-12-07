@@ -245,6 +245,15 @@ function rng(seed) {
   };
 }
 
+// V67: fresh procedural world seed for each complete run.
+function newRunSeed() {
+  return globalThis.crypto?.getRandomValues
+    ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0]
+    : Math.floor(Math.random() * 4294967296);
+}
+let runSeed = newRunSeed();
+function worldRng(seed) { return rng((seed ^ runSeed) >>> 0); }
+
 let rand = Math.random;
 let colorRand = Math.random;
 let adRand = Math.random;
@@ -653,7 +662,7 @@ function populateAdvertisements() {
 
   clearAdvertisements();
 
-  adRand = rng(
+  adRand = worldRng(
     71827 + floor * 9187
   );
 
@@ -851,7 +860,7 @@ const SHRUB_STYLE = {
 };
 const botanicalSites = [];
 function botanicalRandom(x,z,salt=0) {
-  return rng((Math.imul(Math.round(x*103),73856093)^Math.imul(Math.round(z*107),19349663)^salt)>>>0);
+  return worldRng((Math.imul(Math.round(x*103),73856093)^Math.imul(Math.round(z*107),19349663)^salt)>>>0);
 }
 function botanicalPart(g,geometry,material,x,y,z,sx,sy,sz,angle=0) {
   const m=new THREE.Mesh(geometry,material);
@@ -2007,7 +2016,7 @@ function createCity(level) {
   botanicalSites.length = 0;
   placedBuildings.length = 0;
 
-  colorRand = rng(
+  colorRand = worldRng(
     8719 + level * 7919
   );
 
@@ -2029,7 +2038,7 @@ function createCity(level) {
   pedestrians.length = 0;
   pedestrianRoutesDirty = true;
 
-  rand = rng(
+  rand = worldRng(
     2026 + level * 9173
   );
 
@@ -2273,7 +2282,7 @@ function createCity(level) {
   for(const dir of [-1,1]){
     const bonus=cars.find(c=>c.dir===dir&&c.bonusTruck)||cars.find(c=>c.dir===dir&&c.powerup);
     if(!bonus)continue;
-    const shift=trafficLength/2-(bonus.bonusTruck?28:20+Math.random()*18)-bonus.u;
+    const shift=trafficLength/2-(bonus.bonusTruck?26+Math.random()*8:20+Math.random()*18)-bonus.u;
     for(const c of cars.filter(c=>c.dir===dir)){c.u=((c.u+shift)%trafficLength+trafficLength)%trafficLength;c.g.position.x=dir*(c.u-trafficLength/2);c.previousX=c.g.position.x;}
   }
 
@@ -2296,7 +2305,7 @@ function createCity(level) {
   // Independent generation for the new
   // buildings surrounding the player.
 
-  rand = rng(
+  rand = worldRng(
     51827 + level * 6719
   );
 
@@ -2353,7 +2362,7 @@ function winterForm(parent, rings, material, x=0,y=0,z=0) {
 function pedestrian(x,z,dir,speed,i) {
   const g=new THREE.Group();g.position.set(x,.4,z);g.visible=false;peopleGroup.add(g);
   // Independent random stream preserves the existing city layout.
-  const r=rng(83219+floor*9173+i*7919), choose=a=>a[Math.floor(r()*a.length)];
+  const r=worldRng(83219+floor*9173+i*7919), choose=a=>a[Math.floor(r()*a.length)];
   const female=i%2===0, coat=choose(winterColors), pants=choose(winterColors), hat=choose(winterColors), scarf=choose(winterColors), skin=choose(winterSkin), hair=choose(winterHair);
   const shoulder=female?.32:.38, hip=female?.32:.29, waist=female?.24:.29;
   const longCoat=r()<.35, puffer=!longCoat&&r()<.55;
@@ -4767,7 +4776,7 @@ function showArcadeResults(){
     e.preventDefault();if(state!=='out'||!/^[A-Z]{3}$/.test(input.value))return;
     arcadeScores.push({initials:input.value,score,floor});arcadeScores=rankedScores();
     try{localStorage.setItem(arcadeKey,JSON.stringify(arcadeScores));}catch(err){console.warn('Leaderboard could not be saved persistently',err);}
-    screen.classList.add('hidden');floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();
+    screen.classList.add('hidden');runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();
   });
   screen.classList.remove('hidden');input.focus();
 }
@@ -5313,7 +5322,7 @@ function v17CanPlaceBuilding(x, z, w, d) {
 // ============================================================
 
 function v17CreateSkyline(level) {
-  const random = rng(816271 + level * 8191);
+  const random = worldRng(816271 + level * 8191);
 
   const walls = Array.from(
     { length: 6 },
@@ -5750,7 +5759,7 @@ function v17UpdateAtmosphere(level) {
 
 // V32: landscape only exposed lawns/verges, not paved routes or building footprints.
 function v32Landscape(level) {
-  const random=rng(320329+level*8731);
+  const random=worldRng(320329+level*8731);
   const cellSize=16,grid=new Map(),bounds=new THREE.Box3(),instance=new THREE.Matrix4();
   const worldMatrix=new THREE.Matrix4();
   const cell=(x,z)=>`${x},${z}`;
@@ -6233,7 +6242,7 @@ function toggleScoreboard(){
  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
  scoreScreen.classList.remove('hidden');$('resumeGame').focus();
 }
-function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
+function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
 scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);
 document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(key==='0'||(e.code==='Escape'&&scoreboardPaused)){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
 refreshRunControls();
