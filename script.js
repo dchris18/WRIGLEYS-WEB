@@ -1,798 +1,13 @@
 
 
-give me full copy paste text for the code
-Here is the complete updated script.js, with all the foliage changes already incorporated. You don't need to replace individual sections or manually combine any code.
 
-Your index.html and style.css can stay unchanged.
 
-Full copy-and-paste code — script.txt⁠
 
-Complete code · 5,849 lines
-Download updated script.js⁠
 
-Ready to replace your existing JavaScript file
-How to update GitHub
-Open the text file above.
 
-Press Ctrl+A and Ctrl+C.
 
-Open your existing script.js in GitHub.
 
-Delete all the existing code and paste the new code.
 
-Commit your changes and refresh the game.
-
-Changes included
-Consistent evergreen trees along sidewalks.
-
-More rounded, low-poly trees in parks.
-
-Greater variation in tree sizes.
-
-Larger, fuller bushes throughout grassy areas.
-
-More potted shrubs around buildings.
-
-Window planters and storefront greenery.
-
-The complete JavaScript passes syntax validation. I haven't tested the rendered scene in a browser yet, so some foliage placement may still need fine-tuning.
-
-
-script.txt
-Document
-
-script.js
-Code
-
-Convert to PDF
-can we slightly increase the speed for all the cars they are a bit slow and lets fix the road there are crosswalks in the middle of the intersections and the road lines are a tad bit thin, also can we add back in the animation where you walk up to the balcony edge from the start screen but only for the beginning of the first round and dont add back any of the other animation stuff that would popup on screen for the intro, also the gaurd rails on the balcony look a bit out of place and could get a slight update
-I've updated the full JavaScript file while keeping the previous foliage changes and existing gameplay intact.
-
-What's changed
-Car speed: Increased by 30%, with slightly quicker acceleration while retaining collision avoidance.
-
-Crosswalks: Moved to the approaches of intersections rather than sitting in the middle.
-
-Road markings: Made the dashed lines thicker and slightly longer, added markings to vertical streets, and cleared markings from intersection centers.
-
-Opening animation: Restored the walk toward the balcony edge, with a subtle walking head bob and a gradual downward camera tilt. It lasts 1.65 seconds and only plays when you initially start the game—not on subsequent floors or retries.
-
-Old intro: No gum unwrapping, chewing, hands, or introductory text popups.
-
-Balcony guardrails: Redesigned with dark green-gray metal, slim vertical bars, thicker support posts, and cream-colored handrails to better complement the city's aesthetic.
-
-Full updated code
-Full copy-and-paste code — script.txt⁠
-
-Complete updated JavaScript
-Download updated script.js⁠
-
-Rename to script.js when replacing your existing file
-Simply replace your entire script.js with the new code. No changes to your HTML or CSS are required.
-
-The code passes JavaScript syntax validation. I haven't tested the rendered scene in a browser yet, so the new railing proportions and crosswalk placement may need minor visual adjustments.
-
-
-script_v35.txt
-Document
-
-script_v35.js
-Code
-
-Convert to PDF
-i like the little plants in the pots but the ones in the window look like they are just floating on the wall, i want them on the base of windows throughout not just at the street level, also i hate these boxy trees get rid of them just use the model for the christmas tree and use slightly different colors and sizes rotated to make them look unique also take another look at the little bushes i dont need them to be more detailed i just want them to take up more of the grass sppce so its less empty, make them a little bigger and wider, also there is just a strip of grass along the street that basically has nothing lets add a few trees and bushes here and there
-I've updated the foliage again using your screenshots as a reference. The goal this time is to make the landscaping feel fuller and more intentional without making the models unnecessarily detailed.
-
-Changes made
-Trees
-
-Completely removed the boxy, stacked-square tree models.
-
-Sidewalks now exclusively use the Christmas-tree-style model.
-
-Varied their sizes, shades of green and rotations so they don't look identical.
-
-Preserved the rounded trees in parks.
-
-Window planters
-
-Positioned planters directly on top of existing windowsills instead of floating against walls.
-
-Added planters to upper-story windows and the sides of buildings.
-
-Kept the ground-level potted plants you liked.
-
-Bushes and grass
-
-Made bushes wider and larger while retaining their simple low-poly appearance.
-
-Increased the nearby landscaping limit from 210 to 275 plants.
-
-Added dedicated planting locations along the empty grass strip beside the road.
-
-Retained placement checks to avoid planting inside roads and sidewalks.
-
-Full updated code — V36
-Full copy-and-paste code (.txt)⁠
-
-Complete JavaScript — no manual patching required
-Download updated JavaScript (.js)⁠
-
-Ready to replace your existing script.js
-Replace your entire script.js as usual. Your HTML and CSS can remain unchanged, and the previous car speed, road markings, balcony railings and opening animation changes are preserved.
-
-The code passes syntax validation. I haven't visually tested the scene in a browser, so the windowsill placement and density of the narrow grass strips may still need minor adjustments.
-
-
-script_v36.txt
-Document
-
-script_v36.js
-Code
-
-Convert to PDF
-remove the white background and make png
-can you remove the background and make 4 pngs one for each arrow direction
-I'll separate the four original arrows into individual transparent PNGs, preserving their shapes and red color.
-
-Up arrow — PNG⁠
-
-Right arrow — PNG⁠
-
-Left arrow — PNG⁠
-
-Down arrow — PNG⁠
-
-All four have transparent backgrounds and are individually cropped to their edges.
-
-
-arrow_up.png
-Image
-
-arrow_right.png
-Image
-
-arrow_left.png
-Image
-
-arrow_down.png
-Image
-
-Convert to PDF
-ive added this icon folder, i want you to change the icons for the gum left to the red diagonal rounded tag and i want you to change the arrows for the wind to be my different arrow directions and if its not blowing just make it a circle about half the size of the arrows that is the same color, i want the numbers like score wind and floor to be the color #ee4145
-I'll keep the existing HUD layout and cream-and-green panels, but update the graphics to match your Wrigley's branding.
-
-Gum left: Replace the pink gum pieces with your red diagonal rounded tag. Used pieces will fade out.
-
-Wind: Use your custom directional arrow PNGs, with a small red circle when there is no wind.
-
-Numbers: Change the floor, score and wind values to #ee4145.
-
-Labels: Keep the existing dark green.
-
-Full updated code — V37
-Full copy-and-paste code (.txt)⁠
-
-Complete updated JavaScript
-Download script.js⁠
-
-Ready to replace your existing file
-I've incorporated the CSS overrides into the JavaScript, so you don't need to change your HTML or CSS.
-
-Required folder structure
-Make sure your GitHub repository looks like this, including the exact capitalization:
-
-WRIGLEYS-WEB/
-├── index.html
-├── style.css
-├── script.js
-└── Icons/
-    ├── Red Diagonal Rounded Tag.png
-    ├── arrow_up.png
-    ├── arrow_down.png
-    ├── arrow_left.png
-    └── arrow_right.png
-The arrows will adjust relative to the player's viewing direction without changing the existing wind physics. The calm-wind circle is approximately half the size of the arrows.
-
-All previous gameplay and city changes are preserved. The JavaScript passes syntax validation, although I haven't tested the icons in the live browser.
-
-One thing to check: Your screenshot shows the PNGs associated with Adobe Acrobat. Make sure they are actual PNG files and not PDFs with .png in their names.
-
-
-script_v37.txt
-Document
-
-script_v37.js
-Code
-
-Convert to PDF
-can we replace the street lamps with a three js model that looks sort of like this but fits into the overall low poly style and put them more consistently through out, also some of the plant pots are basically right in the middle of the sidewalk across the street i want them pushed against he base of the buildings so the dont get in the pedestrians way, also the trees will sometimes spawn on the road to the side over here or partially on the sidewalk same with the benches i would actually like to see more benches maybe with a slightly updated model more consistently placed around and for the bushes id like you to create something kind of like this and use it to fill up the grass portions and use the red tones from the berries if any of them have berries and make the green fit into the current color scheme build it in three js
-I've updated the city landscaping and street furniture using your reference images. Everything is built directly in Three.js, without external 3D models or textures.
-
-Street lamps
-Replaced the modern streetlights with traditional low-poly lanterns.
-
-Added tapered bases, hexagonal lanterns, metal frames and pointed tops.
-
-Placed them more consistently throughout the city.
-
-Benches
-Redesigned them with wooden slats, metal legs and armrests.
-
-Added more benches along sidewalks and around city blocks.
-
-Moved them toward sidewalk edges to leave more walking space.
-
-Bushes and landscaping
-Created fuller, clustered low-poly bushes based on your reference.
-
-Used greens from the existing Wrigley's color palette.
-
-Added red berries to approximately 38% of the new lawn bushes, using #ee4145 and #90192a.
-
-Increased the nearby landscaping limit from 275 to 340 plants, with greater emphasis on bushes.
-
-Placement improvements
-Moved storefront pots closer to building walls.
-
-Removed freestanding pots from busy sidewalk routes.
-
-Added clearance checks for trees, benches, lamps and bushes to reduce overlapping roads, buildings and other objects.
-
-Full updated code — V38
-Full copy-and-paste code (.txt)⁠
-
-Complete updated JavaScript
-Download updated script.js⁠
-
-Ready to replace your existing JavaScript file
-Replace your entire script.js as usual. No HTML, CSS or additional asset changes are required. Your custom HUD icons and previous gameplay updates are preserved.
-
-The code passes JavaScript syntax validation. I haven't visually tested the rendered city yet, so the lantern proportions, berry visibility and furniture spacing may still need some fine-tuning.
-
-
-script_v38.txt
-Document
-
-script_v38.js
-Code
-
-Convert to PDF
-remove background create png
-
-red_shape_transparent.png
-Image
-
-Convert to PDF
-preserve quality its a little pixelated
-
-red_shape_high_resolution.png
-Image
-
-Convert to PDF
-we need to think of some new names preferably something that fits the wrigleys theme
-
-Convert to PDF
-remove grey background create png
-
-wrigleys_spit_shot.png
-Image
-
-Convert to PDF
-remove grey background create png
-
-wrigleys_gum_drop.png
-Image
-
-Convert to PDF
-okay we are gonna change this menu, instead of saying gum spit i want you to use the new png called wrigleys_gum_drop.png from my icons that says wrigleys gum drop get rid of the spot that says a very serious balcony sport get rid of the thing that ways three shots one tiny trash can etc and remove the part at the very bottom about aiming carefully, keep the difficulty options and the choose difficulty text make the difficulty buttons when they are not selected have the main text of easy medium hard be #184b45 make the sub text be #4a7567 make the outline round it be the same color and make the body for the button before pressed be #d8e2c8, make the overall background of the menu be #fffdf1 and make the outline shadow thing be actually conntected not just duplicated in the back with a different color and make it #4a7567
-
-script_v39.txt
-Document
-
-script_v39.js
-Code
-
-Convert to PDF
-can we clean up the gum drop png a little bit i want clean lines not rough edges
-
-wrigleys_gum_drop_clean.png
-Image
-
-Convert to PDF
-remove white background preserve quality
-can we actually make the background of the menu be #d8e2c8 and the difficulty buttons when unselected be #fffdf1 lets actually make that little border/shading color around the mentu and around the start spitting button be #174b45 i also want the shape of the menu to sort of be build around the shape of the options and name, so like make it rectangular at the top then going into a circle then another rectangle around the buttons and the start spitting
-
-script_v40.txt
-Document
-
-script_v40.js
-Code
-
-Convert to PDF
-remove white background keep edges clean
-can you change the direct hit and try again menus to match the new menu system we have going on with the title menu
-
-script_v41.txt
-Document
-
-script_v41.js
-Code
-
-Convert to PDF
-i want the wrigleys gum drop part to be bigger and i can the buttons to be slightly smaller and i drew a better outline of how i want it to look can you send me a picture of how you would do it before you turn it into code
-the top gets a little squished
-i want the actual gum drop portion to be slightly smaller the wrigleys part stay the same size but the margins on the sides of the wrigleys could come in slightly
-okay now can you make my starting menu look like that
-
-script_v42.txt
-Document
-
-script_v42.js
-Code
-
-Convert to PDF
-can you do the same for this menu and the direct hit menu i would like the shape of the box to wrap around the text better ive drawn an example make it like the other one you did and make the direct hit menu match
-
-script_v43.txt
-Document
-
-script_v43.js
-Code
-why are they not in my website yet its been about 10 minutes and they are still the old ones
-
-Convert to PDF
-i want these menus to look exactly like the ones you sent me pictures of, i the try again and direct hit menu are vastly different and the main menu had some weird elements that are different, make them exactly the same as the ones u sent me examples of
-
-script_v44.txt
-Document
-
-script_v44.js
-Code
-
-Convert to PDF
-remove background give me just the menu
-the try again and direct hit menus especially the text is significantly different i want it the exact same as the way u sent
-yes exactly like that make them look like that in game
-
-Convert to PDF
-
-Pasted text(20261201-171656).txt
-Document
-
-script_v45.txt
-Document
-
-Convert to PDF
-it wont load
-
-Convert to PDF
-no your code you sent me wont load
-
-Convert to PDF
-i just sent you my v44
-
-GumDrop_Code.txt
-Document
-
-GumDrop_script.js
-Code
-
-menu_start.png
-Image
-2 more
-
-Convert to PDF
-but wont the buttons now work if its just a png
-
-Convert to PDF
-okay forget about that we are going to focus on something else ive added a new folder called videos with this gif in it, i want the intro animation we used to have be this gif popped up on the screen instead but i still want the character to be walking up to the balcony while its playing, its 2 seconds long so make sure you have the walk up be about that long to give time for the gif to play out
-
-GumDrop_v46.txt
-Document
-
-GumDrop_v46.js
-Code
-
-Convert to PDF
-okay i want you to make a low poly model of a garbage truck that appears once every 3 rounds like first round fourth round 7th round etc that looks kind of like this with an open top and its color is always #92a58f and it goes not slow but not super fast either with the new icon ive added in the Icons folder
-
-GumDrop_v47.txt
-Document
-
-GumDrop_v47.js
-Code
-
-Convert to PDF
-can we make a small change to the trashcan and have the little ring around the top of it slowly kind of pulsate and can we also just slow down the intro animation just a little bit tis a little too quick with the gif right now and make the size of the gif on the screen bigger
-
-Worked for 22s
-
-GumDrop_v48.txt
-Document
-
-GumDrop_v48.js
-Code
-
-Convert to PDF
-okay ive made the gif 2.5 seconds instead because it still feels too fast and a little buggy at the start so adjust the animation to match, also lets swap the icon on the side of the garbage truck to be to the new one ive added the model for the garbage truck is good but i want it to always spawn in the lane closest to the player and i want there to be a sort of red glow coming from the inside of the back of the truck and a pulsating red box around the top of the truck like the trashcan and if you make it in it pops up saying some sort of congratulations and it instantly skips the new level so instead of going to floor 2 you would go to floor 3
-the intro feels a little too fast and a little buggy at the start so adjust the animation and gif to fix it, also lets swap the icon on the side of the garbage truck to be to the new one ive added the model for the garbage truck is good but i want it to always spawn in the lane closest to the player and i want there to be a sort of red glow coming from the inside of the back of the truck and a pulsating red box around the top of the truck like the trashcan and if you make it in it pops up saying some sort of congratulations and it instantly skips the new level so instead of going to floor 2 you would go to floor 3
-
-GumDrop_v49.txt
-Document
-
-GumDrop_v49.js
-Code
-
-Convert to PDF
-okay a few small issues , the dump truck currently spawns in a littple past the main spawnpoint i want it to spawn a little before it so you have a good few seconds at the start to make the shot, also i want the little red box above the truck to kinda be floating a little above it and pulsating like the trash can, also the gif starts to look at the end of the animation i dont want the gif to loop at all
-
-GumDrop_v50.txt
-Document
-
-GumDrop_v50.js
-Code
-
-Convert to PDF
-okay im liking the intro now, i want the red box above the trash truck to be a little lower not floating as high above it, also lets make the red glow coming from inside of the back be a little more prominent
-
-Worked for 13s
-
-GumDrop_v51.txt
-Document
-
-GumDrop_v51.js
-Code
-
-Convert to PDF
-can you ad a propeller plane in the sky with a banner coming off the back of it thats #fffef2 and make the plane modeled after the picture ive attached with the banner flowing behind it legible but looks good and natural i want the color of the plane to be #ee4145 and ive also added a new icon i want to be on the banner
-
-GumDrop_v52.txt
-Document
-
-GumDrop_v52.js
-Code
-
-Convert to PDF
-i like the plane and the banner looks fantastic id actually prefer if it was a little higher up and flew in circle or big figure 8 around the sky, also the cockpit seems a little too big right now it protrudes out kinda awkwardly and the wheels are also slightly too big and hand a little too far down other than that the model is perfect, can you also add banners above the little storefronts that say WRIGLEYS GUM SOLD HERE and other phrases like that
-
-GumDrop_v53.txt
-Document
-
-GumDrop_v53.js
-Code
-
-Convert to PDF
-the banners are currently really hard to read i think it could be bigger and full up the bug areas of open space above the shops, also i really like the plane right now but could we reverse its flight path so it doesnt line up with the garbage truck when it first spawns also i want to add another feather where every now and then a truck will spawn with a power up, some power up would be like "2X" and if you get it your points for the round are doubled and it doesnt take away a peice of gum if you hit it, another could be "BIG" that turns the trashcan into a dumpster makeing it easier to hit, another could be "PED" which removed all people for that round another could be GUM which gives you all your gum back + and extra gum slot, i want the text for the things to be #ee4145 and i want there to be a red glow coming from the truck bed with a small red box that pulsates like the garbage truck with the name of the powerup floating above it. also make it so that every 5 rounds you naturally get an extra gum slot so at round 5 u will be at 4 and round 10 u will be at 5
-
-
-GumDrop_v54.txt
-Document
-
-GumDrop_v54.js
-Code
-
-Convert to PDF
-I also want you to make it so that on easy mode if you hit a person its minus 25% points on medium its 50% points and on hard is minus 75% of yours points that go away also lets just remove the screens that say direct hit after each round
-
-GumDrop_v55.txt
-Document
-
-GumDrop_v55.js
-Code
-
-Convert to PDF
-i would like you to actually remove the screen at the start of the game, we are removing easy and hard more and making it just normal mode with an option in the bottom left of the screen to turn on the red aim guide line, i want it to start with a loading screen that is the color #ee4145  that has this icon big across the middle of the screen with a loading bar at the bottom that fulls up left to right that is the same color, once the game is fully loaded and ready to start and the bar fills up then you can start the intro gif and animation to start the game
-
-
-GumDrop_v56.txt
-Document
-
-GumDrop_v56.js
-Code
-
-GumDrop_v56_index.txt
-Document
-
-GumDrop_v56_index.html
-HTML
-
-Convert to PDF
-lets work on making the guide like a little more accurate and look a bit better, also im thinking all of the powerups could use a little overhaul, how abot instead of being a normal truck its a low poly truck like the one ive sent a picture of  the color would be #ee4145  and it would have this icon on the side of it and im thinking for the dumptruck and this truck if you hit the vehicle in any spot it counts and for the powerup if you hit the floating powerup symbol that also counts and make the power up trucks a little more common they can spawn on both sides of the road any round randomly there can even sometimes be multiple at a time but dont make that super common and not like one after another
-
-
-GumDrop_v57.txt
-Document
-
-GumDrop_v57.js
-Code
-
-Convert to PDF
-can you also make it so that at round 10 the trashcan instantly starts as a dumpter from that point forwards and from then out the 2X power up turns into X4 and the GUM powerup doesnt show up anymore
-
-Worked for 10s
-
-GumDrop_v58.txt
-Document
-
-GumDrop_v58.js
-Code
-
-Convert to PDF
-I think we can actually remove the PED powerup and also when the gum starts to fly for a long time especailly the high up floors and when aiming for cars the whole game gets really slow and laggy, can we fix that as well as when you miss a shot after it moves your curser back to the trash can can we actually have it keep the curser where you had it and remove where you have to actually click the screen again to aim i want it to instantly put you into free aim and add a hotkey to turn on guides lets make it the "1" key for now
-
-Worked for 32s
-
-GumDrop_v59.txt
-Document
-
-GumDrop_v59.js
-Code
-
-Convert to PDF
-i think the dumpster can look a little better more something like this with the lid flipped off but with the color of the trashcan like it is currently and keep the pulsating ring
-
-Worked for 29s
-
-GumDrop_v60.txt
-Document
-
-GumDrop_v60.js
-Code
-
-Convert to PDF
-i want you to add an option in the bottom that uses the new icon ive added and says skins at the hotkey to open the drop down menu that opens up top of it is "2" it has the options normal for the pink gum you spit out like how it is, hotkey "3" theres an option for spearmint that changes your gum to #d8e4c9 and the hotkey is "4" an option for doublemint and the gum color is #fffef2 the hotkey is "5" and an option for juicy fruit and you gum is #FFF380 and the hotkey is "6"
-
-Worked for 27s
-
-GumDrop_v61.txt
-Document
-
-GumDrop_v61.js
-Code
-
-Convert to PDF
-i want the button to look like the other buttons on the UI and i want the gum icon to be used for each gum flavor but in the respective colors of the gum
-
-Worked for 13s
-
-GumDrop_v62.txt
-Document
-
-GumDrop_v62.js
-Code
-
-Convert to PDF
-the game is still very laggy at times especially when the gum is flying through the air is there a way to make it so that textures you arnt looking at dont load as high quality or at all so that the game doesnt lag as much and when you look back at them they load back before you actually look at them seamlessly or any other way you know to make the performance better espcially at higher floors
-
-GumDrop_v63.txt
-Document
-
-GumDrop_v63.js
-Code
-
-Convert to PDF
-the pop up for when you make it into the back of a garbage truck doesnt really look like the other popups for like when you make it first shot into a trashcan can you fix that and can you also make it so that instead of the current try again menu instead it pops up with a scoreboard for you to enter 3 initials like an old arcade and then it sends you back to the beginning instead of restarting you at each floors so the run you do is over when you run out of gum
-
-GumDrop_v64.txt
-Document
-
-GumDrop_v64.js
-Code
-
-Convert to PDF
-okay now the game looks super pixelated and the quality is really bad i just want it to not be so laggy
-
-GumDrop_v65.txt
-Document
-
-GumDrop_v65.js
-Code
-
-Convert to PDF
-I want you to add a new button right below the guide aim guide button that says scoreboard and the hotkey is "0" and it will pause the game and pull up the scoreboard on the screen and i also want there to be a button right under the gum left that restarts the game and has an icon similar to the one ive attached and the hotkey is "9" and i think we can also remove the text boxes at the top middle
-
-Worked for 35s
-
-GumDrop_v66.txt
-Document
-
-GumDrop_v66.js
-Code
-
-Convert to PDF
-okay now i want you to randomly generate each floor, ive noticed floor 1 is the same every time and so are all the rest so i want them to be randomly generated every time you restart the game
-
-GumDrop_v67.txt
-Document
-
-GumDrop_v67.js
-Code
-
-Convert to PDF
-I want to bring back the PED powerup and i also want to make it so that the dumptrucks can now spawn on either side of the road just make sure they spawn with a few seconds for the player to aim and hit them and I want them to give extra points ontop of the regular points you would get for that round so for round 1-5 they give an extra 500 rounds 6-10 they give an extra thousand rounds 11-15 they give an extra 1500 and rounds 16-20 they give an extra 2000 keep in mind the regular spawning we had them doing with the every 3 rounds like we had it just keep in mind these scores I also want the game to end at round 20 making it the final round and when you finish it says you win and brings up the scoreboard to put in your name
-
-GumDrop_v68.txt
-Document
-
-GumDrop_v68.js
-Code
-
-Convert to PDF
-I need you to make these signs less common theres spots where there are multiple of the same color and text all next to eachother, i only want about 2 or 3 per level in total and i dont want any of them touching eachother or being in the same spot as an advertisement bc in some spots they clip into eachother, also when the gum left thing gets to be too full it goes down a line i want it to continue to grow to the left after every peice of gum you get, also when you get up to the really high levels the games fps runs really slow, im wondering if you can replace the models that are further from your sight for example the people with models that arnt going to slow down the game
-
-GumDrop_v69.txt
-Document
-
-GumDrop_v69.js
-Code
-
-Convert to PDF
-okay we are gonna make some small changes to this menu, for one i want there to be 2 buttons at the bottom the one that is already preselected will be resume game but there will also be one to the right of it that says restart game also dont show the hotkey in the button for this menu and lets change the hotkey for resume game as well as to open the scoreboard menu be "esc" not 0 and I dont want it to say wrigleys gum drop at the top anymore, also i want you to make it scores share across all players from all accounts rather than just this device and make the high scores text bolder and wider but not too much bigger vertically
-
-GumDrop_v70.txt
-Document
-
-GumDrop_v70.js
-Code
-
-GumDrop_leaderboard.sql
-Code
-
-Convert to PDF
-the game wont load anymore
-
-GumDrop_v71.txt
-Document
-
-GumDrop_v71.js
-Code
-
-Convert to PDF
-I also want to make it so that the number 1 ranker person gets a little crown icon like this but the red color we have been using to the left of their initials
-
-Worked for 14s
-
-GumDrop_v72.txt
-Document
-
-GumDrop_v72.js
-Code
-
-Convert to PDF
-okay so that scoreboard preview you showed me moved around a bunch of stuff with the score and things, i want it the way it just was previouslt but with a small red crown icon next to the players initials without changing anything else also the game still wont load
-
-GumDrop_v73.txt
-Document
-
-GumDrop_v73.js
-Code
-
-Convert to PDF
-okay currently with the models for the people becoming less advanced i think its good and not too obvious but i would like if you would hold off doing it until levels after level 5 also i think we can do it slightly to the cars foliage and the far away buildings aswell not needing to slow down the game with things the player can hardly see anyway, also i think i would prefer if the skins menu had the space between the name of the gum and the hotkey removed and put the hotkey in brackets to the right of the name of the skin makeing the menu a little skinnier
-
-Worked for 38s
-
-GumDrop_v74.txt
-Document
-
-GumDrop_v74.js
-Code
-
-Convert to PDF
-I think we could also cut the amount of advertisements from the links folder used by about 50% and we dont need any on the further away buildings where the player can hardly see
-
-Worked for 17s
-
-GumDrop_v75.txt
-Document
-
-GumDrop_v75.js
-Code
-
-Convert to PDF
-okay its running a little smoother i think we could also bring down the quality of the foliage models as u start to get further away from them after level 5 also the buildings in the far back look really bad i think tis because of the significant decrease in the amount of windows lets fix that and also when i said i wanted to decrease the amount of advertisements i didnt exactly mean this much but i also want the ones that do appear to appear not as close to eachother but also closer to the players location rather than far to the left or right
-
-GumDrop_v76.txt
-Document
-
-GumDrop_v76.js
-Code
-
-Convert to PDF
-can you fix the button that says resume game to look more like the other buttons it has a weird white outline around it and make it so you can use arrow keys to move to the restart game to turn it red and them enter to select it and can you also fix the scoreboard button to not have the white outline, and ad the crown icon we made to the left of the work scoreboard and i want you to make the skin icons use this icon ive attached not the same as the gum left icons and put the icon to the left of the word skin on the button
-
-GumDrop_v77.txt
-Document
-
-GumDrop_v77.js
-Code
-
-Convert to PDF
-the advertisements sometimes spawn ontop of windows, make sure when they spawn the windows behind them just become a solid wall, also im starting to see rounds with non of the shop phrases we had before i want atleast 2-3 visible to the player
-
-Worked for 40s
-
-GumDrop_v78.txt
-Document
-
-GumDrop_v78.js
-Code
-
-Convert to PDF
-can you add a little cross hair icon like this to the left of the aim guide text on the button and make it the red we have been using also can you make the crown icon all the same color red not 2 colors and make the little reverse icon for the restart be red aswell
-
-Worked for 15s
-
-GumDrop_v79.txt
-Document
-
-GumDrop_v79.js
-Code
-
-Convert to PDF
-can you make it so that when you beat floor 20 and win it does a pop up similar to when you get a combo and it says you won and gives you 5000 points
-
-GumDrop_v80.txt
-Document
-
-GumDrop_v80.js
-Code
-
-Convert to PDF
-a few small changes, can we remove this white road line only from the roads that meet the buildings the player is at on the closest side of the sidewalk, also it seems the same 2 advertisements show up in the same spot every single game i still want them to appear in random spots around the front row of buildings, and i want there to be more advertisements on the front row of buildings facing the player
-
-GumDrop_v81.txt
-Document
-
-GumDrop_v81.js
-Code
-
-Convert to PDF
-when you get a powerup can you put small text under it that says what it does like 2X double points and PED pedestrians removed and GUM gum restored and BIG bigger trashcan
-
-Worked for 16s
-
-GumDrop_v82.txt
-Document
-
-GumDrop_v82.js
-Code
-
-Convert to PDF
-Ive added three new icons to the folder, i want you to replace the restart and aim guide icons with these new ones and i want you to make the icon for the website in the tab to be the Smiling Red Arrow House Icon i also would like all the buttons to turn red and the text and icon to turn white like how the skins button does do the same for scoreboard guide aim and restart
-
-Worked for 21s
-
-GumDrop_v83.txt
-Document
-
-GumDrop_v83.js
-Code
-
-Convert to PDF
-can you make it so that at the very top middle of the screen it hase this icon not super small but not large
-
-Worked for 23s
-
-GumDrop_v84.txt
-Document
-
-GumDrop_v84.js
-Code
-
-Convert to PDF
-no i want it to be smaller than the ui in the top
-
-Worked for 12s
-
-GumDrop_v85.txt
-Document
-
-GumDrop_v85.js
-Code
-
-Convert to PDF
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1829,6 +1044,22 @@ function decorativePlanter(parent,x,y,z,{width=2.3,depth=1.15,height=.65,kind='s
       botanicalShrub(child,r,pickShrubStyle(r,'planter'));
     }
   }
+  if(floor>5){
+    const world=g.getWorldPosition(new THREE.Vector3());
+    const distance=Math.hypot(world.x,world.z+4.66,12+(floor-1)*6-world.y);
+    const lod=sceneryLOD(distance);
+    if(lod){
+      const plants=g.children.filter(o=>o.isGroup);
+      for(const child of plants){
+        if(lod>=2 && kind!=='evergreen'){
+          const leaves=child.children.filter(o=>o.isMesh);
+          const main=leaves.reduce((a,b)=>!a||b.scale.lengthSq()>a.scale.lengthSq()?b:a,null);
+          if(main){child.clear();botanicalPart(child,botanicalGeo.ico,main.material,0,.48,0,.95,.70,.78);}
+        }else simplifyDistantPlant(child,kind==='evergreen',distance);
+      }
+      g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+    }
+  }
   if (register) botanicalSites.push({x,z,r:footprint});
   return g;
 }
@@ -1844,34 +1075,61 @@ function windowPlanter(parent,x,y,z,width=.95,depth=.40) {
     salt: 9803
   });
 }
+// V86: progressively reduce static prop geometry using balcony distance.
+// The camera rotates in place during play, so select LOD once per floor.
+function sceneryLOD(distance){return distance<38?0:distance<72?1:distance<125?2:3;}
 function simplifyDistantPlant(g,isTree,distance){
-  if(distance<48)return;
+  const lod=sceneryLOD(distance);if(!lod)return;
+  const q=botanicalGeo;
   const leaves=g.children.filter(o=>o.isMesh&&botanicalMaterials.includes(o.material));
   if(!leaves.length)return;
-  const far=distance>105;
-  const q=botanicalGeo;
-  // Keep silhouettes and palette; remove small berry/branch details first.
-  for(const o of [...g.children]){
-    if(!o.isMesh)continue;
-    if(!isTree&&!botanicalMaterials.includes(o.material)){g.remove(o);continue;}
-    if(o.geometry===q.round)o.geometry=q.ico;
-    if(isTree&&far&&o.material===botanicalBark&&o.position.x!==0)g.remove(o);
-    if(isTree&&far&&o.material===botanicalBark&&o.position.x===0&&o.quaternion.x!==0)g.remove(o);
-    if(isTree&&far&&o.geometry===q.tier){
-      o.geometry=q.lowTier||(q.lowTier=new THREE.CylinderGeometry(.44,1,1,5,1));
-    }
-    if(isTree&&far&&o.geometry===q.cone){
-      o.geometry=q.lowCone||(q.lowCone=new THREE.CylinderGeometry(.035,1,1,5,1));
-    }
-  }
-  if(!isTree&&far){
-    const main=leaves.reduce((a,b)=>a.scale.lengthSq()>b.scale.lengthSq()?a:b);
-    const other=leaves.find(o=>o!==main);
+  const main=leaves.reduce((a,b)=>a.scale.lengthSq()>b.scale.lengthSq()?a:b);
+  const evergreen=leaves.some(o=>o.geometry===q.tier||o.geometry===q.cone);
+  const bark=g.children.find(o=>o.isMesh&&o.material===botanicalBark);
+  q.lowTier ||= new THREE.CylinderGeometry(.44,1,1,5,1);
+  q.lowCone ||= new THREE.CylinderGeometry(.035,1,1,5,1);
+  q.lowTrunk ||= new THREE.CylinderGeometry(.72,1,1,4,1);
+  if(lod===3){
     g.clear();
-    botanicalPart(g,q.ico,main.material,0,.62,0,1.34,.86,1.02);
-    if(other)botanicalPart(g,q.ico,other.material,-.72,.43,.12,.67,.54,.68);
+    if(isTree){
+      if(bark) {bark.geometry=q.lowTrunk;g.add(bark);}
+      if(evergreen){
+        botanicalPart(g,q.lowCone,main.material,0,2.32,0,1.28,2.85,1.28,main.rotation.y);
+      }else{
+        botanicalPart(g,q.ico,main.material,0,2.88,0,1.85,1.22,1.35,main.rotation.y);
+      }
+    }else{
+      botanicalPart(g,q.ico,main.material,0,.56,0,1.42,.84,1.04,main.rotation.y);
+    }
+  }else{
+    for(const o of [...g.children]){
+      if(!o.isMesh)continue;
+      if(!isTree&&!botanicalMaterials.includes(o.material)){g.remove(o);continue;}
+      if(o.geometry===q.round)o.geometry=q.ico;
+      if(o.material===botanicalBark){
+        if(lod>=2&&o!==bark){g.remove(o);continue;}
+        o.geometry=q.lowTrunk;
+      }
+      if(lod>=2&&o.geometry===q.tier)o.geometry=q.lowTier;
+      if(lod>=2&&o.geometry===q.cone)o.geometry=q.lowCone;
+    }
+    if(!isTree&&lod>=2){
+      // Preserve the broad bush silhouette without tiny individual lobes.
+      const other=leaves.find(o=>o!==main);g.clear();
+      botanicalPart(g,q.ico,main.material,0,.60,0,1.30,.83,1.02,main.rotation.y);
+      if(other)botanicalPart(g,q.ico,other.material,-.65,.40,.12,.65,.52,.65);
+    }
   }
-  g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  g.traverse(o=>{if(o.isMesh){o.castShadow=false;if(lod>=2)o.receiveShadow=false;}});
+}
+// Shared primitives keep distant street furniture inexpensive and batchable.
+function sceneryBox(g,w,h,d,m,x,y,z){
+  const o=new THREE.Mesh(botanicalGeo.box,m);o.position.set(x,y,z);o.scale.set(w,h,d);g.add(o);return o;
+}
+function sceneryCylinder(g,top,bottom,h,m,y,n=5){
+  const key=`scenery:${top}:${bottom}:${n}`;
+  if(!geoCache.has(key))geoCache.set(key,new THREE.CylinderGeometry(top,bottom,1,n));
+  const o=new THREE.Mesh(geoCache.get(key),m);o.position.y=y;o.scale.y=h;g.add(o);return o;
 }
 function plantViewDistance(x,z,level){
   return Math.hypot(x,z+4.66,12+(level-1)*6);
@@ -1908,6 +1166,17 @@ function planter(x,z,kind='shrub') {
 function bench(x,z,rot=0) {
   if(!furnitureClear(x,z,1.45))return;
   const g=new THREE.Group();g.position.set(x,botanicalSurface(x,z),z);g.rotation.y=rot;city.add(g);
+  const lod=floor>5?sceneryLOD(plantViewDistance(x,z,floor)):0;
+  if(lod){
+    sceneryBox(g,2.35,.12,.66,M.wood,0,.65,0);
+    sceneryBox(g,2.35,.56,.10,M.wood,0,1.06,.32);
+    for(const a of [-.86,.86]){
+      sceneryBox(g,.12,.65,.13,M.metal,a,.32,-.23);
+      sceneryBox(g,.12,1.28,.13,M.metal,a,.64,.32);
+      if(lod===1)sceneryBox(g,.15,.10,.63,M.metal,a,.98,.02);
+    }
+    botanicalSites.push({x,z,r:1.45});return;
+  }
   for(let i=0;i<3;i++)box(g,2.35,.12,.20,M.wood,0,.65,-.23+i*.23);
   for(let i=0;i<3;i++)box(g,2.35,.17,.10,M.wood,0,.86+i*.20,.32);
   for(const a of [-.86,.86]) {
@@ -1923,6 +1192,22 @@ function lamp(x,z) {
   if(!furnitureClear(x,z,.65))return;
   const g=new THREE.Group();g.position.set(x,botanicalSurface(x,z),z);city.add(g);
   const metal=M.metal;
+  const lod=floor>5?sceneryLOD(plantViewDistance(x,z,floor)):0;
+  if(lod){
+    const n=lod===1?6:4;
+    sceneryCylinder(g,.14,.40,1.65,metal,.825,n);
+    sceneryCylinder(g,.075,.095,2.58,metal,2.91,n);
+    sceneryCylinder(g,.43,.23,.76,M.lit,4.60,n);
+    sceneryCylinder(g,.035,.49,.38,metal,5.17,n);
+    if(lod===1){
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        const bar=sceneryBox(g,.055,.80,.055,metal,Math.sin(a)*.33,4.60,Math.cos(a)*.33);
+        bar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.sin(a)*.20,.76,Math.cos(a)*.20).normalize());
+      }
+    }
+    botanicalSites.push({x,z,r:.65});return;
+  }
   cyl(g,.32,.43,.25,metal,0,.125,0,8);
   cyl(g,.22,.32,.28,metal,0,.39,0,8);
   cyl(g,.13,.22,1.05,metal,0,1.05,0,8);
@@ -2695,6 +1980,15 @@ function carQuad(g, points, material) {
   const mesh = new THREE.Mesh(geo,material); g.add(mesh); return mesh;
 }
 carGlass.side = THREE.DoubleSide;
+// V88: eliminate clipping and self-shadow artifacts on all road vehicles.
+function disableVehicleShadows(group) {
+  group.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = false;
+      object.receiveShadow = false;
+    }
+  });
+}
 function car(x,z,m,dir=1,powerup=null) {
   const g = new THREE.Group(); city.add(g);
   const randomType = Math.floor(rand()*3), randomPaint=carPaints[Math.floor(rand()*carPaints.length)];
@@ -2795,6 +2089,7 @@ function car(x,z,m,dir=1,powerup=null) {
     simple.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
     Object.assign(c,{detail,simple,lowDetail:false});
   }
+  disableVehicleShadows(g);
   cars.push(c);
 }
 
@@ -2870,6 +2165,7 @@ function garbageTruck(z, dir) {
   const u=(laneIndex+.5)*trafficLength/count;
   g.position.set(dir*(u-trafficLength/2),.10,z);g.rotation.y=dir<0?Math.PI:0;
   const cruise=3.35;
+  disableVehicleShadows(g);
   cars.push({g,dir,u,length:L+.42,wheels,radius,cruise,speed:cruise,bonusTruck:true,rim,rimMat,glowMat,glowLight,previousX:g.position.x});
 }
 
@@ -3160,15 +2456,19 @@ function createCity(level) {
   for (let i = 0; i < 28; i++) {
     const near = i < 18;
 
+    // V87: redistribute existing pedestrians toward the current bin.
+    // Keep the original random draws and population count.
+    const rx=rand(), rz=rand();
+    const binPatrol=i<10;
+    const binX=target.x, binZ=target.z<=-10?target.z:-13;
     pedestrian(
-      -110 + rand() * 220,
-      near
-        ? -13 - rand() * 8
-        : -47 - rand() * 6,
+      binPatrol ? binX+(rx-.5)*18 : -110+rx*220,
+      binPatrol ? clamp(binZ+(rz-.5)*8,-22.5,-11.5) : near ? -13-rz*8 : -47-rz*6,
       rand() < .5 ? -1 : 1,
       .7 + rand() * 1.1,
       i
     );
+    pedestrians[pedestrians.length-1].binPatrol=binPatrol;
   }
 
   // Independent generation for the new
@@ -3283,7 +2583,14 @@ function pedestrian(x,z,dir,speed,i) {
   simplePart(.36,.40,.34,skin,0,1.96,0);
   simplePart(.38,.14,.36,hat,0,2.20,0);
   const simpleLegs=[simplePart(.23,.80,.25,pants,-.16,.48,0),simplePart(.23,.80,.25,pants,.16,.48,0)];
-  pedestrians.push({detail,simple,simpleLegs,lowDetail:false,g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
+  // Low-detail pedestrians only draw these arms during a hit reaction.
+  const simpleArms=[-1,1].map(side=>{
+    const pivot=new THREE.Group();pivot.position.set(side*.34,1.55,0);simple.add(pivot);pivot.visible=false;
+    sceneryBox(pivot,.19,.58,.19,coat,0,-.25,0);
+    sceneryBox(pivot,.16,.16,.17,skin,0,-.61,0);
+    return pivot;
+  });
+  pedestrians.push({detail,simple,simpleLegs,simpleArms,lowDetail:false,g,dir,speed:clamp(speed*.83,.65,1.48),arms,legs,knees,elbows,feet,phase:rand(),reaction:0,walkSpeed:0,gaitBlend:0,stride:.84+r()*.08,homeZ:z,spawnX:x,scale:scale*(female?.95:1)});
 }
 
 // V30: sidewalk patrol corridors and distance-driven, planted-foot gait.
@@ -3330,7 +2637,8 @@ function rebuildPedestrianRoutes() {
     if (b.spawnBuilding) obstacles.push({x0:b.x-b.w/2,x1:b.x+b.w/2,z0:b.z-b.d/2,z1:b.z+b.d/2});
   }
   // Conservative footprint for the bin, including its rim.
-  obstacles.push({x0:target.x-.83,x1:target.x+.83,z0:target.z-.83,z1:target.z+.83});
+  // Reserve the larger footprint too, including possible BIG upgrades.
+  obstacles.push({x0:target.x-1.85,x1:target.x+1.85,z0:target.z-1.30,z1:target.z+1.30});
   const routes = [];
   for (const s of pavement) {
     const group = s.z1 <= -40 ? 'far' : s.z0 >= -5 ? 'side' : 'near';
@@ -3370,14 +2678,29 @@ function rebuildPedestrianRoutes() {
     const available=routes.filter(r=>!r.used);
     // Prefer a nearby sidewalk on the original side of the street.
     available.sort((a,b)=>{
-      const score=r=>(r.group===preferred?0:1000)+Math.abs((r.x0+r.x1)/2-p.spawnX)+Math.abs(r.z-p.homeZ)*.5;
+      const score=r=>{
+        if(p.binPatrol){
+          const dx=Math.max(r.x0-target.x,0,target.x-r.x1);
+          return (r.group==='near'?0:1000)+Math.hypot(dx,r.z-target.z)*3
+            +Math.abs(clamp(p.spawnX,r.x0,r.x1)-p.spawnX)*.25
+            +Math.abs(r.z-p.homeZ)*.35;
+        }
+        return (r.group===preferred?0:1000)+Math.abs((r.x0+r.x1)/2-p.spawnX)+Math.abs(r.z-p.homeZ)*.5;
+      };
       return score(a)-score(b);
     });
-    const route=available[0];
+    const reserved=available[0];
+    // Shorten target-side patrols when possible so walkers stay relevant
+    // throughout a round, without sharing or crossing another patrol.
+    let route=reserved;
+    if(reserved && p.binPatrol && reserved.group==='near'){
+      const x0=Math.max(reserved.x0,target.x-12), x1=Math.min(reserved.x1,target.x+12);
+      if(x1-x0>=5.5) route={...reserved,x0,x1};
+    }
     p.route=route||null;
     p.g.visible=!!route;
     if(!route) continue;
-    route.used=true;
+    reserved.used=true;
     const sameRoute=Math.abs(p.g.position.z-route.z)<.01 && p.g.position.x>=route.x0 && p.g.position.x<=route.x1;
     p.g.position.x=sameRoute?p.g.position.x:clamp(p.spawnX,route.x0+.4,route.x1-.4);
     p.g.position.z=route.z;
@@ -3389,6 +2712,13 @@ function rebuildPedestrianRoutes() {
   }
 }
 
+const PED_HIT_DURATION=1.15;
+function pedestrianHitPose(p){
+  if(p.reaction<=0)return 0;
+  const elapsed=PED_HIT_DURATION-p.reaction;
+  const t=clamp(Math.min(elapsed/.18,p.reaction/.30),0,1);
+  return t*t*(3-2*t);
+}
 function updatePedestrianPose(p,dt) {
   // One cycle = two steps. Speed controls distance along the cycle,
   // rather than exaggerating the animation independently of movement.
@@ -3431,8 +2761,10 @@ function updatePedestrianPose(p,dt) {
     // Opposite arm swing, relaxed elbows, and restrained shoulders.
     const swing=-Math.cos((t-.07)*2*Math.PI);
     p.arms[i].rotation.x=swing*.23*blend;
-    p.arms[i].rotation.z=side*(.19+(p.reaction>0?.30:0));
-    p.elbows[i].rotation.x=.13+Math.max(0,swing)*.12*blend;
+    const raise=pedestrianHitPose(p);
+    p.arms[i].rotation.x=lerp(p.arms[i].rotation.x,-.12,raise);
+    p.arms[i].rotation.z=side*lerp(.19,2.62,raise);
+    p.elbows[i].rotation.x=lerp(.13+Math.max(0,swing)*.12*blend,.35,raise);
   }
 }
 
@@ -3471,6 +2803,12 @@ function updatePeople(dt, pose=true) {
         p.g.position.y=r.y;
         const swing=Math.sin(p.phase*Math.PI*2)*.12*p.gaitBlend;
         p.simpleLegs[0].position.z=swing;p.simpleLegs[1].position.z=-swing;
+        const raise=pedestrianHitPose(p);
+        for(let i=0;i<2;i++){
+          const arm=p.simpleArms[i];arm.visible=p.reaction>0;
+          arm.rotation.z=(i===0?-1:1)*lerp(.19,2.62,raise);
+          arm.rotation.x=-.12*raise;
+        }
       } else updatePedestrianPose(p,dt);
     }
   }
@@ -5564,7 +4902,7 @@ function updateFlight(dt) {
         .7 * p.scale
       )
     ) {
-      p.reaction = .8;
+      p.reaction = PED_HIT_DURATION;
 
       const penaltyRate = .50;
       const lost = Math.min(score, Math.round(score * penaltyRate));
@@ -6810,8 +6148,9 @@ function v32Landscape(level) {
     g.traverse(o=>{
       if(!o.isMesh)return;
       const shadow=near && (level<=5 || plantViewDistance(x,z,level)<48);
-      const key=`${o.geometry.id}:${o.material.id}:${shadow}`;
-      if(!batches.has(key))batches.set(key,{geo:o.geometry,mat:o.material,near:shadow,matrices:[]});
+      const receive=o.receiveShadow;
+      const key=`${o.geometry.id}:${o.material.id}:${shadow}:${receive}`;
+      if(!batches.has(key))batches.set(key,{geo:o.geometry,mat:o.material,near:shadow,receive,matrices:[]});
       batches.get(key).matrices.push(o.matrixWorld.clone());
     });
     temp.remove(g);reserve(x,z,radius+.35);
@@ -6851,10 +6190,10 @@ function v32Landscape(level) {
   }
   // Instance all additional vegetation by geometry/material, rather than adding
   // hundreds of separate draw calls. Nearby plants cast shadows; far ones don't.
-  for(const {geo,mat,near,matrices} of batches.values()) {
+  for(const {geo,mat,near,receive,matrices} of batches.values()) {
     const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;
-    mesh.castShadow=near;mesh.receiveShadow=true;mesh.computeBoundingSphere();
+    mesh.castShadow=near;mesh.receiveShadow=receive;mesh.computeBoundingSphere();
     v17Outskirts.add(mesh);
   }
   console.log(`V32 landscaping: ${nearCount} near and ${farCount} distant additional plants.`);
