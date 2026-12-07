@@ -3,6 +3,7 @@
 
 
 
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2715,6 +2716,12 @@ let swivelSpeed = .9;
 
 let perfectStreak = 0;
 let comboMultiplier = 1;
+let scoreboardPaused = false;
+const gameTimers = new Map();
+let nextGameTimer = 0;
+function gameTimeout(fn, ms) { const id=++nextGameTimer; gameTimers.set(id,{fn,left:ms}); return id; }
+function clearGameTimeout(id) { gameTimers.delete(id); }
+function tickGameTimers(dt) { for(const [id,t] of [...gameTimers]) { if(!gameTimers.has(id)) continue; t.left-=dt*1000; if(t.left<=0){gameTimers.delete(id);t.fn();} } }
 let resultTimer = null;
 let comboTimer = null;
 let previousTarget = null;
@@ -3872,7 +3879,7 @@ function resetStreak() {
 
 function hideCombo() {
   if (comboTimer !== null) {
-    clearTimeout(comboTimer);
+    clearGameTimeout(comboTimer);
     comboTimer = null;
   }
 
@@ -3921,10 +3928,10 @@ function showCombo(points) {
   );
 
   if (comboTimer !== null) {
-    clearTimeout(comboTimer);
+    clearGameTimeout(comboTimer);
   }
 
-  comboTimer = setTimeout(() => {
+  comboTimer = gameTimeout(() => {
     el.classList.add('hidden');
 
     el.classList.remove(
@@ -4063,7 +4070,7 @@ function resetLevel() {
   hideCombo();
 
   if (resultTimer !== null) {
-    clearTimeout(resultTimer);
+    clearGameTimeout(resultTimer);
     resultTimer = null;
   }
 
@@ -4218,7 +4225,7 @@ document.addEventListener(
   'mousemove',
   e => {
     if (
-      state !== 'aiming' ||
+      scoreboardPaused || state !== 'aiming' ||
       (!locked && e.target !== renderer.domElement) ||
       !skinMenu.hidden ||
       isHard()
@@ -4243,7 +4250,7 @@ document.addEventListener(
 document.addEventListener(
   'keydown',
   e => {
-    if (state !== 'aiming') return;
+    if (scoreboardPaused || state !== 'aiming') return;
 
     if ([
       'Space',
@@ -4325,7 +4332,7 @@ renderer.domElement.addEventListener(
   'mousedown',
   e => {
     if (
-      e.button !== 0 ||
+      e.button !== 0 || scoreboardPaused ||
       state !== 'aiming'
     ) return;
 
@@ -4544,7 +4551,7 @@ function completeTruckBonus(){
   $('comboMultiplier').textContent='+1 BONUS FLOOR';
   $('comboMultiplier').classList.add('truckCombo');
   $('comboStreak').textContent='SKIPPING TO FLOOR '+(floor+2);
-  resultTimer=setTimeout(()=>{resultTimer=null;if(state!=='truckBonus')return;floor+=2;resetLevel();},2800);
+  resultTimer=gameTimeout(()=>{resultTimer=null;if(state!=='truckBonus')return;floor+=2;resetLevel();},2800);
 }
 function updateFlight(dt) {
   if (
@@ -4726,7 +4733,7 @@ function result(
     removeGum();
     for (const id of ['crosshair', 'powerHud', 'aimStatus']) $(id).classList.add('hidden');
     message('NEXT FLOOR · ' + (floor + 1));
-    resultTimer = setTimeout(() => {
+    resultTimer = gameTimeout(() => {
       resultTimer = null;
       if (state !== 'success') return;
       floor++;
@@ -4948,7 +4955,9 @@ function animate() {
   const rawDt=clock.getDelta();
   const dt=Math.min(rawDt,.10);
 
-  if (startupPreparing) return;
+  if (startupPreparing || scoreboardPaused) return;
+  refreshRunControls();
+  tickGameTimers(dt);
   if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
   updateIntro(dt);
   updateVintageAtmosphere(dt);
@@ -6126,7 +6135,7 @@ function toggleGuide(){
  updateAimStatus(); updateGuide();
 }
 guideToggle.addEventListener('click',toggleGuide);
-document.addEventListener('keydown',e=>{if((e.code==='Digit1'||e.code==='Numpad1'||e.code==='KeyG')&&!e.repeat&&state==='aiming'){toggleGuide();}});
+document.addEventListener('keydown',e=>{if((e.code==='Digit1'||e.code==='Numpad1'||e.code==='KeyG')&&!e.repeat&&!scoreboardPaused&&state==='aiming'){toggleGuide();}});
 const guideVisibility = new MutationObserver(()=>{guideToggle.hidden = $('crosshair').classList.contains('hidden');});
 guideVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
 guideToggle.hidden=true;
@@ -6174,7 +6183,7 @@ skinUI.append(skinMenu,skinButton);$('hud').append(skinUI);selectGumSkin(0);
 const skinVisibility=new MutationObserver(()=>{skinUI.hidden=$('crosshair').classList.contains('hidden');if(skinUI.hidden)setSkinMenu(false);});
 skinVisibility.observe($('crosshair'),{attributes:true,attributeFilter:['class']});
 document.addEventListener('keydown',e=>{
- if(e.repeat||state!=='aiming'||charging)return;
+ if(e.repeat||scoreboardPaused||state!=='aiming'||charging)return;
  const key=e.code.replace(/^(Digit|Numpad)/,'');
  if(key==='2'){e.preventDefault();setSkinMenu(skinMenu.hidden);}
  else if(/^[3-6]$/.test(key)){e.preventDefault();selectGumSkin(Number(key)-3);}
@@ -6183,8 +6192,8 @@ document.addEventListener('keydown',e=>{
 
 const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 #comboMultiplier.truckCombo{font-size:clamp(28px,6vw,76px);}
-#resultScreen .panel.arcadePanel{width:min(520px,92vw);max-height:92dvh;aspect-ratio:auto;overflow:auto;background:#d8e2c8;border:3px solid #174b45;border-radius:22px;box-shadow:3px 3px 0 #174b45,6px 7px 0 #174b45;padding:22px;color:#174b45;container-type:normal;}
-#resultScreen .arcadePanel h2{position:static;width:auto;margin:8px 0 15px;font-size:clamp(34px,7vw,58px);color:#ee4145;letter-spacing:-2px;}
+:is(#resultScreen,#scoreboardScreen) .panel.arcadePanel{width:min(520px,92vw);max-height:92dvh;aspect-ratio:auto;overflow:auto;background:#d8e2c8;border:3px solid #174b45;border-radius:22px;box-shadow:3px 3px 0 #174b45,6px 7px 0 #174b45;padding:22px;color:#174b45;container-type:normal;}
+:is(#resultScreen,#scoreboardScreen) .arcadePanel h2{position:static;width:auto;margin:8px 0 15px;font-size:clamp(34px,7vw,58px);color:#ee4145;letter-spacing:-2px;}
 .arcadeEyebrow{font-size:12px;font-weight:900;letter-spacing:2px;}
 .arcadeStats{display:flex;justify-content:space-around;background:#fffdf1;border:2px solid #174b45;border-radius:12px;padding:10px;margin-bottom:18px;font-size:11px;font-weight:900;}
 .arcadeStats strong{display:block;color:#ee4145;font-size:30px;}
@@ -6197,6 +6206,37 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 #arcadeForm button{margin:4px 0 0;background:#ee4145;color:#fffdf1;border-color:#174b45;box-shadow:3px 4px 0 #174b45;font-size:15px;}
 .arcadeNote{font-size:9px;letter-spacing:1px;margin-top:12px;color:#4a7567;font-weight:800;}
 `;document.head.append(arcadeStyle);
+
+
+// V66: pauseable scoreboard, restart control, and cleaner HUD.
+const v66Style=document.createElement('style');
+v66Style.textContent=`#hud #message,#hud #aimStatus{display:none!important} #guideToggle{bottom:64px!important} #scoreboardScreen .panel{max-height:92dvh;overflow:auto} #scoreboardScreen button{margin:10px 0 0} #comboPopup.pausedCombo{animation-play-state:paused!important}`;
+document.head.append(v66Style);
+const scoreScreen=document.createElement('div');scoreScreen.id='scoreboardScreen';scoreScreen.className='overlay hidden';scoreScreen.setAttribute('role','dialog');scoreScreen.setAttribute('aria-modal','true');scoreScreen.setAttribute('aria-label','Scoreboard');
+scoreScreen.innerHTML=`<div class="panel arcadePanel"><div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>HIGH SCORES</h2><div class="arcadeStats"><div>CURRENT SCORE<strong id="pauseScore"></strong></div><div>CURRENT FLOOR<strong id="pauseFloor"></strong></div></div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="pauseRows"></tbody></table></div><button type="button" id="resumeGame">RESUME GAME [0]</button><div class="arcadeNote">GAME PAUSED · SCORES SAVED ON THIS DEVICE</div></div>`;
+$('game').append(scoreScreen);
+function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
+function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
+const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [0]');
+const restartButton=makeHudButton('restartToggle','');
+restartButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M3 8h10a7 7 0 1 1-7 7"/></svg><span>RESTART [9]</span>';
+restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
+function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud').getBoundingClientRect();restartButton.style.top=(r.bottom-h.top+12)+'px';restartButton.style.right=(h.right-r.right)+'px';}
+new ResizeObserver(positionRestart).observe($('shots'));addEventListener('resize',positionRestart);positionRestart();
+function refreshRunControls(){const visible=activeRun();scoreButton.hidden=!visible;restartButton.style.display=visible?'flex':'none';}
+function toggleScoreboard(){
+ if(scoreboardPaused){scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');scoreButton.focus({preventScroll:true});return;}
+ if(!activeRun())return;
+ scoreboardPaused=true;charging=false;power=MIN_POWER;hud();setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();
+ $('comboPopup').classList.add('pausedCombo');$('pauseScore').textContent=score.toLocaleString();$('pauseFloor').textContent=floor;
+ const rows=$('pauseRows');rows.replaceChildren();rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const v of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);});
+ if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
+ scoreScreen.classList.remove('hidden');$('resumeGame').focus();
+}
+function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
+scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(key==='0'||(e.code==='Escape'&&scoreboardPaused)){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
+refreshRunControls();
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
