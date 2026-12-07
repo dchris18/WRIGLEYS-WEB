@@ -4,6 +4,7 @@
 
 
 
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -1916,11 +1917,17 @@ function garbageTruck(z, dir) {
     const hub=cyl(pivot,.29,.29,.035,carChrome,0,0,side*.185,10);hub.rotation.x=Math.PI/2;
     wheels.push(pivot);
   }
-  const glowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide});
+  const glowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.52,depthWrite:false,side:THREE.DoubleSide});
   const glowFloor=new THREE.Mesh(new THREE.PlaneGeometry(3.95,1.95),glowMat);
   glowFloor.rotation.x=-Math.PI/2; glowFloor.position.set(-1,1.16,0);g.add(glowFloor);
-  const glowLight=new THREE.PointLight(0xee4145,3.5,4,2);glowLight.position.set(-1,2.15,0);g.add(glowLight);
-  const rim=new THREE.Group();rim.position.set(-1,3.85,0);g.add(rim);
+  // Soft red illumination on the inside walls of the hopper.
+  const innerGlowMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.20,depthWrite:false,side:THREE.DoubleSide});
+  for(const side of [-1,1]) {
+    const wallGlow=new THREE.Mesh(new THREE.PlaneGeometry(3.85,1.72),innerGlowMat);
+    wallGlow.position.set(-1.05,2.08,side*1.035);g.add(wallGlow);
+  }
+  const glowLight=new THREE.PointLight(0xee4145,7.0,4.5,2);glowLight.position.set(-1,2.15,0);g.add(glowLight);
+  const rim=new THREE.Group();rim.position.set(-1,3.48,0);g.add(rim);
   const rimMat=new THREE.MeshBasicMaterial({color:0xee4145,transparent:true,opacity:.9,depthWrite:false});
   for(const side of [-1,1]) {
     partRim(4.12,.075,.075,0,side*1.04);
@@ -2533,7 +2540,7 @@ function updateCars(dt) {
         const wave=Math.sin(performance.now()*Math.PI*2/2800);
         c.rim.scale.set(1+wave*.12,1,1+wave*.12);
         c.rimMat.opacity=.78+wave*.20;
-        c.glowMat.opacity=.22+wave*.06;
+        c.glowMat.opacity=.52+wave*.10;
         c.glowLight.intensity=3.5+wave*.6;
       }
       c.u=(c.u+move)%trafficLength;
