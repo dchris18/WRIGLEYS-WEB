@@ -1,6 +1,9 @@
 
 
 
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -561,49 +564,41 @@ function rooftopBillboard(b) {
   }
 }
 
+// Clear facade windows under a poster, retaining original matrices for ad refreshes.
 function wallAdvertisement(b) {
-  const { x, z, w, d, h } = b;
-
-  const ad = randomAdvertisement();
-
-  if (!ad) return;
-
-  // Adjacent buildings display advertisements
-  // facing inward toward the player's balcony.
-
-  if (b.nearPlayer) {
-    const side = x < 0 ? 1 : -1;
-
-    const adHeight = clamp(
-      12 + (floor - 1) * 6 - 2,
-      4,
-      h - 3
-    );
-
-    advertisementPanel(
-      advertisementGroup,
-      ad,
-      Math.min(d * .65, 11),
-      Math.min(h * .4, 5.5),
-      x + side * (w / 2 + .38),
-      adHeight,
-      z - d * .18,
-      side * Math.PI / 2
-    );
-
-    return;
+  const {x,z,w,d,h}=b;
+  const ad=randomAdvertisement();
+  if(!ad || !b.wallGroup)return;
+  const side=b.nearPlayer?(x<0?1:-1):0;
+  const maxW=side?Math.min(d*.65,11):Math.min(w-1.3,9.5);
+  const maxH=side?Math.min(h*.4,5.5):Math.min(h*.5,5.5,h-3.8);
+  const width=Math.min(maxW,maxH*ad.aspect), height=width/ad.aspect;
+  const y=side?clamp(12+(floor-1)*6-2,4,h-3):Math.min(h-maxH/2-.25,Math.max(h*.58,3.35+maxH/2))+.38;
+  const center=side?-d*.18:0;
+  const g=b.wallGroup;
+  const matrix=new THREE.Matrix4(), pos=new THREE.Vector3();
+  for(const mesh of g.children){
+    if(!mesh.userData.windowInstances)continue;
+    mesh.geometry.computeBoundingBox();
+    const bounds=mesh.geometry.boundingBox;
+    const halfU=side?Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z)):Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x));
+    const halfY=Math.max(Math.abs(bounds.min.y),Math.abs(bounds.max.y));
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);pos.setFromMatrixPosition(matrix);
+      const onFace=side?side*pos.x>=w/2:pos.z>=d/2;
+      if(!onFace||Math.abs((side?pos.z:pos.x)-center)>width/2+halfU+.12||Math.abs(pos.y-(y-g.position.y))>height/2+halfY+.18)continue;
+      (mesh.userData.adHidden||(mesh.userData.adHidden=[])).push([i,matrix.clone()]);
+      matrix.makeScale(0,0,0);mesh.setMatrixAt(i,matrix);
+    }
+    mesh.instanceMatrix.needsUpdate=true;
   }
-
-  advertisementPanel(
-    advertisementGroup,
-    ad,
-    Math.min(w - 1.3, 9.5),
-    Math.min(h * .5, 5.5, h - 3.8),
-    x,
-    Math.min(h - Math.min(h * .5, 5.5, h - 3.8) / 2 - .25, Math.max(h * .58, 3.35 + Math.min(h * .5, 5.5, h - 3.8) / 2)) + .38,
-    z + d / 2 + .40,
-    0
-  );
+  // A matching solid facade backing also conceals residual sill/trim details.
+  const rotation=side* Math.PI/2;
+  const backing=new THREE.Group();
+  backing.position.set(side?x+side*(w/2+.29):x,y,side?z+center:z+d/2+.29);
+  backing.rotation.y=rotation;advertisementGroup.add(backing);
+  box(backing,width+.24,height+.24,.62,b.wallMaterial,0,0,0);
+  advertisementPanel(advertisementGroup,ad,maxW,maxH,side?x+side*(w/2+.68):x,y,side?z+center:z+d/2+.68,rotation);
 }
 
 function streetBillboard(
@@ -641,6 +636,14 @@ function streetBillboard(
 }
 
 function clearAdvertisements() {
+  for(const b of placedBuildings){
+    if(!b.wallGroup)continue;
+    for(const mesh of b.wallGroup.children){
+      if(!mesh.userData.adHidden)continue;
+      for(const [i,m] of mesh.userData.adHidden)mesh.setMatrixAt(i,m);
+      mesh.instanceMatrix.needsUpdate=true;delete mesh.userData.adHidden;
+    }
+  }
   advertisementGroup.traverse(object => {
     if (
       object.isMesh &&
@@ -655,7 +658,7 @@ function clearAdvertisements() {
 
 function selectStorefrontSigns(level) {
   const rng=worldRng(51931+level*137);
-  const candidates=placedBuildings.filter(b=>b.storefrontCandidate&&!b.nearPlayer&&!b.spawnBuilding).map(b=>({b,r:rng()})).sort((a,b)=>a.r-b.r);
+  const candidates=placedBuildings.filter(b=>b.storefrontCandidate&&!b.nearPlayer&&!b.spawnBuilding&&b.z>-70&&Math.abs(b.x)<85).map(b=>({b,r:Math.abs(b.x)*.65+rng()*12})).sort((a,b)=>a.r-b.r);
   const chosen=[]; const limit=2+Math.floor(rng()*2);
   const availablePhraseIndices=[0,1,2,3,4];
   for(const {b} of candidates){
@@ -1166,6 +1169,7 @@ function addWindowInstances(
   mesh.castShadow = false;
   mesh.receiveShadow = true;
 
+  mesh.userData.windowInstances = true;
   parent.add(mesh);
 }
 
@@ -1191,6 +1195,9 @@ function building(
       x, z, w, d, h, options
     );
 
+  const buildingRecord = placedBuildings[placedBuildings.length-1];
+  buildingRecord.wallGroup = g;
+  buildingRecord.wallMaterial = wall;
   box(
     g,
     w, h, d,
@@ -2198,7 +2205,7 @@ function createCity(level) {
       );
 
       const parkChance =
-        row === 0 && col === 2
+        row === 0 && col >= 1 && col <= 4
           ? 0
           : .13;
 
@@ -2241,11 +2248,13 @@ function createCity(level) {
           Math.floor(rand() * 4) * 3.2 +
           (level - 1) * growthRate;
 
-        const kind =
+        let kind =
           rand() < .27 ? 'shop' :
           rand() < .22 ? 'cafe' :
           rand() < .45 ? 'apartment' :
           'office';
+        // Reserve visible shops in separate central blocks every floor.
+        if(row===0 && col>=1 && col<=4 && k===Math.floor(count/2)) kind='shop';
 
         building(
           px,
@@ -6272,9 +6281,9 @@ skinUI.id='skinUI';
 skinUI.hidden=true;
 skinUI.style.cssText='position:absolute;bottom:20px;right:20px;z-index:4;pointer-events:auto;';
 const skinButton=document.createElement('button');
-skinButton.type='button'; skinButton.textContent='SKINS [2]';
+skinButton.type='button'; skinButton.innerHTML='<span class="skinButtonTag" aria-hidden="true"></span><span>SKINS [2]</span>';
 skinButton.setAttribute('aria-expanded','false');
-skinButton.style.cssText='display:block;margin:0 0 0 auto;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
+skinButton.style.cssText='display:flex;align-items:center;gap:7px;margin:0 0 0 auto;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
 const skinMenu=document.createElement('div');
 skinMenu.hidden=true; skinMenu.id='skinMenu';
 skinButton.setAttribute('aria-controls','skinMenu');
@@ -6282,7 +6291,7 @@ skinMenu.style.cssText='position:absolute;right:0;bottom:48px;width:max-content;
 const skinOptions=gumSkins.map((skin,i)=>{
  const b=document.createElement('button'); b.type='button';
  b.style.cssText='display:flex;align-items:center;gap:9px;width:100%;margin:0 0 5px;padding:9px;border:2px solid #174b45;border-radius:8px;box-shadow:none;font-size:11px;text-align:left;';
- const swatch=document.createElement('span'); swatch.style.cssText='width:31px;height:23px;flex:none;background:'+skin.color+';mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;';
+ const swatch=document.createElement('span'); swatch.style.cssText='width:31px;height:23px;flex:none;background:'+skin.color+';mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;';
  const iconWrap=document.createElement('span');iconWrap.style.cssText='display:flex;align-items:center;flex:none;filter:drop-shadow(0 0 1px #174b45) drop-shadow(0 1px 0 #174b45);';iconWrap.append(swatch);
  const name=document.createElement('span');name.textContent=skin.name+' ['+skin.key+']';name.style.whiteSpace='nowrap';
  b.append(iconWrap,name); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
@@ -6337,6 +6346,21 @@ $('game').append(scoreScreen);
 function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
 function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
 const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [ESC]');
+scoreButton.innerHTML='<svg aria-hidden="true" width="19" height="17" viewBox="0 0 60 52"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#c82e36"/></svg><span>SCOREBOARD [ESC]</span>';
+const v77Style=document.createElement('style');v77Style.textContent=`
+#scoreboardToggle{display:flex;align-items:center;justify-content:center;gap:7px;}
+#scoreboardToggle[hidden]{display:none!important;}
+#scoreboardToggle:focus,#scoreboardScreen .pauseActions button:focus{outline:none!important;box-shadow:3px 4px 0 #174b45!important;}
+#scoreboardScreen .pauseActions button:not(.pauseSelected){background:#fffdf1;color:#174b45;}
+#scoreboardScreen .pauseActions button.pauseSelected{background:#ee4145;color:#fffdf1;}
+#scoreboardToggle:focus-visible{border-color:#4a7567!important;}
+.skinButtonTag{display:block;width:23px;height:16px;flex:none;background:#ee4145;mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;filter:drop-shadow(0 0 1px #174b45);}
+#skinUI button[aria-expanded="true"] .skinButtonTag{background:#fffdf1;}
+`;document.head.append(v77Style);
+const pauseButtons=[$('resumeGame'),$('pauseRestart')];
+let pauseSelection=0;
+function selectPauseAction(i){pauseSelection=i;pauseButtons.forEach((b,j)=>b.classList.toggle('pauseSelected',i===j));pauseButtons[i].focus({preventScroll:true});}
+pauseButtons.forEach((b,i)=>b.addEventListener('focus',()=>{pauseSelection=i;pauseButtons.forEach((x,j)=>x.classList.toggle('pauseSelected',i===j));}));
 const restartButton=makeHudButton('restartToggle','');
 restartButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M3 8h10a7 7 0 1 1-7 7"/></svg><span>RESTART [9]</span>';
 restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
@@ -6350,11 +6374,11 @@ function toggleScoreboard(){
  $('comboPopup').classList.add('pausedCombo');$('pauseScore').textContent=score.toLocaleString();$('pauseFloor').textContent=floor;
  const rows=$('pauseRows');rows.replaceChildren();renderSharedRows(rows,rankedScores());
  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
- scoreScreen.classList.remove('hidden');$('resumeGame').focus();refreshShared(rows,scoreScreen.querySelector('.arcadeNote'));
+ scoreScreen.classList.remove('hidden');selectPauseAction(0);refreshShared(rows,scoreScreen.querySelector('.arcadeNote'));
 }
 function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
 scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);$('pauseRestart').addEventListener('click',restartRun);
-document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(scoreboardPaused && ['ArrowLeft','ArrowRight','Enter'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Enter')pauseButtons[pauseSelection].click();else selectPauseAction(e.code==='ArrowLeft'?0:1);return;}if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
 refreshRunControls();
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
