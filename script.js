@@ -1,10 +1,4 @@
 
-
-
-
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -44,7 +38,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
@@ -1494,7 +1488,7 @@ function building(
       ctx.strokeStyle=adIndex%2?'#fffef2':'#174b45';ctx.lineWidth=9;ctx.strokeRect(14,14,c.width-28,H-28);
       ctx.fillStyle=adIndex%2?'#fffef2':'#ee4145';ctx.textAlign='center';ctx.textBaseline='middle';
       phrases[adIndex].forEach((line,i)=>{let size=H*.39;ctx.font=`900 ${size}px Arial`;while(ctx.measureText(line).width>c.width*.91){size*=.96;ctx.font=`900 ${size}px Arial`;}ctx.fillText(line,c.width/2,H*(i?.73:.27));});
-      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       signCache.set(adKey,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide}));
     }
     box(g,adWidth+.08,adHeight+.08,.12,M.cream,0,adY,face+.24);
@@ -2549,7 +2543,7 @@ function updatePedestrianPose(p,dt) {
   }
 }
 
-function updatePeople(dt) {
+function updatePeople(dt, pose=true) {
   dt=clamp(dt,0,.05);
   if(pedestrianRoutesDirty) rebuildPedestrianRoutes();
   for(const p of pedestrians) {
@@ -2576,7 +2570,7 @@ function updatePeople(dt) {
     p.phase=(p.phase+moved/(p.stride*p.scale))%1;
     const targetBlend=p.turning||p.reaction>0?0:clamp(p.walkSpeed/.48,0,1);
     p.gaitBlend=lerp(p.gaitBlend,targetBlend,1-Math.exp(-dt*8));
-    updatePedestrianPose(p,dt);
+    if(pose) updatePedestrianPose(p,dt);
   }
 }
 
@@ -4569,7 +4563,7 @@ function updateFlight(dt) {
   projectile.rotation.z += dt * 4;
 
   // Swept collision in the moving vehicle's local frame, including its floating label.
-  for(const c of cars){
+  if(Math.min(previous.y,projectile.position.y)<=5) for(const c of cars){
     if((!c.bonusTruck&&!c.powerup)||c.collected)continue;
     if(Math.min(previous.y,projectile.position.y)>c.g.position.y+4.1 || Math.max(previous.y,projectile.position.y)<c.g.position.y-.2 || Math.min(previous.z,projectile.position.z)>c.g.position.z+2 || Math.max(previous.z,projectile.position.z)<c.g.position.z-2)continue;
     const oldX=Math.abs(c.g.position.x-c.previousX)>trafficLength/2?c.g.position.x:c.previousX;
@@ -4625,7 +4619,7 @@ function updateFlight(dt) {
     }
   }
 
-  for (const p of pedestrians) {
+  if(Math.min(previous.y,projectile.position.y)<=5) for (const p of pedestrians) {
     if (!p.g.visible) continue;
     const r = .7 * p.scale;
     const pp = p.g.position;
@@ -4898,17 +4892,58 @@ function updateVintageAtmosphere(dt) {
   }
 }
 
+// V63: adaptive GPU resolution and spatially grouped static draw calls.
+const maxRenderRatio = Math.min(devicePixelRatio, 1.5);
+let renderRatio = maxRenderRatio, frameAverage = 16.7, qualitySamples = 0;
+let qualityLastChange = 0;
+function adaptRendering(ms, now) {
+  if (document.hidden || ms > 250 || ms <= 0) return;
+  frameAverage += (ms-frameAverage)*.045;
+  if (++qualitySamples < 45 || now-qualityLastChange < 1800) return;
+  let next = renderRatio;
+  if (frameAverage > 23) next = Math.max(.65, renderRatio*.85);
+  else if (frameAverage < 17.8 && now-qualityLastChange > 5000) next = Math.min(maxRenderRatio,renderRatio+.08);
+  if (Math.abs(next-renderRatio) > .025) {
+    renderRatio=next; renderer.setPixelRatio(renderRatio);
+    qualityLastChange=now; qualitySamples=0;
+  }
+}
+function batchStaticCity() {
+  city.updateMatrixWorld(true);
+  const excluded=new Set([advertisementGroup,...cars.map(c=>c.g)]);
+  const batches=new Map(), world=new THREE.Vector3();
+  function visit(o) {
+    if(excluded.has(o)||!o.visible)return;
+    if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o.layers.mask===1&&
+       !Array.isArray(o.material)&&!o.material.transparent&&!o.material.map&&
+       !o.material.alphaTest&&o.geometry&&o.children.length===0) {
+      world.setFromMatrixPosition(o.matrixWorld);
+      const key=[o.geometry.id,o.material.id,o.castShadow,o.receiveShadow,Math.floor(world.x/32),Math.floor(world.z/32)].join(':');
+      if(!batches.has(key))batches.set(key,[]);
+      batches.get(key).push(o);
+    }
+    for(const child of o.children)visit(child);
+  }
+  visit(city);
+  const inverse=city.matrixWorld.clone().invert(), matrix=new THREE.Matrix4();
+  for(const list of batches.values()) {
+    if(list.length<3)continue;
+    const first=list[0], batch=new THREE.InstancedMesh(first.geometry,first.material,list.length);
+    batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
+    list.forEach((o,i)=>{matrix.multiplyMatrices(inverse,o.matrixWorld);batch.setMatrixAt(i,matrix);o.layers.set(31);});
+    batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();city.add(batch);
+  }
+}
 const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
 
-  const dt = Math.min(
-    clock.getDelta(),
-    .10
-  );
+  const rawDt=clock.getDelta();
+  const dt=Math.min(rawDt,.10);
 
   if (startupPreparing) return;
+  adaptRendering(rawDt*1000,performance.now());
   if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
   updateIntro(dt);
   updateVintageAtmosphere(dt);
@@ -4916,7 +4951,7 @@ function animate() {
   updateCharge(dt);
   updateGuide();
   const steps=Math.max(1,Math.ceil(dt/(1/60)));
-  for(let i=0;i<steps;i++){const step=dt/steps;updateCars(step);updateFlight(step);updatePeople(step);}
+  for(let i=0;i<steps;i++){const step=dt/steps;updateCars(step);updateFlight(step);updatePeople(step,i===steps-1);}
   updateBetween(dt);
 
   if (popupTime > 0) {
@@ -4940,7 +4975,7 @@ function animate() {
   }
 
   const shadowNow=performance.now();
-  if(shadowNow-lastShadowUpdate>=100){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=shadowNow;}
+  if(shadowNow-lastShadowUpdate>=(state==='flying'?350:180)){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=shadowNow;}
   renderer.render(
     scene,
     camera
@@ -5859,6 +5894,7 @@ createCity = function(level) {
   v17OriginalCreateCity(level);
 
   v17BuildOutskirts(level);
+  batchStaticCity();
 };
 
 makeBin = function() {
@@ -6025,7 +6061,7 @@ const hub=planePart(new THREE.CylinderGeometry(.24,.24,.25,8),planeMetal,0,0,0,p
 // Canvas preserves the supplied logo's aspect ratio on the fabric.
 const bannerCanvas=document.createElement('canvas');bannerCanvas.width=1536;bannerCanvas.height=384;
 const bannerCtx=bannerCanvas.getContext('2d');bannerCtx.fillStyle='#fffef2';bannerCtx.fillRect(0,0,1536,384);
-const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;bannerTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;bannerTex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
 const bannerLogo=new Image();
 const startupBanner = new Promise(resolve => { bannerLogo.addEventListener("load",resolve,{once:true}); bannerLogo.addEventListener("error",resolve,{once:true}); });bannerLogo.onload=()=>{const s=Math.min(1320/bannerLogo.width,290/bannerLogo.height);const w=bannerLogo.width*s,h=bannerLogo.height*s;bannerCtx.drawImage(bannerLogo,(1536-w)/2,(384-h)/2,w,h);bannerTex.needsUpdate=true;};
 bannerLogo.onerror=()=>{bannerCtx.fillStyle='#ee4145';bannerCtx.font='900 150px Arial';bannerCtx.textAlign='center';bannerCtx.textBaseline='middle';bannerCtx.fillText('WRIGLEY’S',768,192);bannerTex.needsUpdate=true;};
