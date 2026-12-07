@@ -1,6 +1,8 @@
 
 
 
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2578,6 +2580,7 @@ function updatePeople(dt, pose=true) {
 
 function updateCars(dt) {
   dt=Math.max(0,Math.min(dt,.1));
+  const wave=Math.sin(performance.now()*Math.PI*2/2800);
   for(const dir of [-1,1]) {
     const lane=cars.filter(c=>c.dir===dir).sort((a,b)=>a.u-b.u);
     const moves=lane.map((c,i)=>{
@@ -2592,7 +2595,6 @@ function updateCars(dt) {
       const move=moves[i]; c.speed=dt>0?move/dt:c.speed;
       if(c.bonusTruck || (c.powerup && !c.collected)){
         c.previousX=c.g.position.x;
-        const wave=Math.sin(performance.now()*Math.PI*2/2800);
         c.rim.scale.set(1+wave*.12,1,1+wave*.12);
         c.rimMat.opacity=.78+wave*.20;
         c.glowMat.opacity=.52+wave*.10;
@@ -4909,22 +4911,7 @@ function updateVintageAtmosphere(dt) {
   }
 }
 
-// V63: adaptive GPU resolution and spatially grouped static draw calls.
-const maxRenderRatio = Math.min(devicePixelRatio, 1.5);
-let renderRatio = maxRenderRatio, frameAverage = 16.7, qualitySamples = 0;
-let qualityLastChange = 0;
-function adaptRendering(ms, now) {
-  if (document.hidden || ms > 250 || ms <= 0) return;
-  frameAverage += (ms-frameAverage)*.045;
-  if (++qualitySamples < 45 || now-qualityLastChange < 1800) return;
-  let next = renderRatio;
-  if (frameAverage > 23) next = Math.max(.65, renderRatio*.85);
-  else if (frameAverage < 17.8 && now-qualityLastChange > 5000) next = Math.min(maxRenderRatio,renderRatio+.08);
-  if (Math.abs(next-renderRatio) > .025) {
-    renderRatio=next; renderer.setPixelRatio(renderRatio);
-    qualityLastChange=now; qualitySamples=0;
-  }
-}
+// V65: preserve original full rendering resolution; no adaptive downsampling.
 function batchStaticCity() {
   city.updateMatrixWorld(true);
   const excluded=new Set([advertisementGroup,...cars.map(c=>c.g)]);
@@ -4949,6 +4936,8 @@ function batchStaticCity() {
     batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
     list.forEach((o,i)=>{matrix.multiplyMatrices(inverse,o.matrixWorld);batch.setMatrixAt(i,matrix);o.layers.set(31);});
     batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();city.add(batch);
+    // Freeze original static mesh local matrices; retain originals for city queries.
+    for(const o of list) o.matrixAutoUpdate=false;
   }
 }
 const clock = new THREE.Clock();
@@ -4960,7 +4949,6 @@ function animate() {
   const dt=Math.min(rawDt,.10);
 
   if (startupPreparing) return;
-  adaptRendering(rawDt*1000,performance.now());
   if (typeof updateAdPlane === "function" && adPlaneReady) updateAdPlane(dt);
   updateIntro(dt);
   updateVintageAtmosphere(dt);
@@ -4992,7 +4980,7 @@ function animate() {
   }
 
   const shadowNow=performance.now();
-  if(shadowNow-lastShadowUpdate>=(state==='flying'?350:180)){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=shadowNow;}
+  if(shadowNow-lastShadowUpdate>=(state==='flying'?500:180)){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=shadowNow;}
   renderer.render(
     scene,
     camera
@@ -6095,7 +6083,7 @@ bannerLogo.addEventListener('error',()=>{bannerBackTex.needsUpdate=true;});
 const bannerBase=bannerGeo.attributes.position.array.slice();
 const towGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,2,0),new THREE.Vector3(-3,0,0),new THREE.Vector3(-7,-2,0)]);
 adPlane.add(new THREE.LineSegments(towGeo,new THREE.LineBasicMaterial({color:0x4a7567})));
-let planeTravel=0;
+let planeTravel=0, planeBannerLastUpdate=-Infinity;
 function updateAdPlane(dt){
  planeTravel+=dt;
  const t=planeTravel;
