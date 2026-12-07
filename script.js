@@ -4,7 +4,6 @@
 
 
 
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -4560,14 +4559,24 @@ function segmentHit(a, b, c, r) {
     .distanceTo(c) < r;
 }
 
-function popup(s) {
-  $('popup').textContent = s;
-
-  $('popup').classList.add(
-    'show'
-  );
-
-  popupTime = 1.2;
+function popup(s, description = '') {
+  const el = $('popup');
+  el.textContent = s;
+  if (description) {
+    const subtitle = document.createElement('span');
+    subtitle.textContent = description;
+    Object.assign(subtitle.style, {
+      display: 'block',
+      fontSize: '0.45em',
+      lineHeight: '1.2',
+      marginTop: '0.35em',
+      letterSpacing: '0.04em',
+      textAlign: 'center'
+    });
+    el.appendChild(subtitle);
+  }
+  el.classList.add('show');
+  popupTime = description ? 1.8 : 1.2;
 }
 
 // ============================================================
@@ -4698,7 +4707,7 @@ function updateFlight(dt) {
           if(c.powerup==='BIG'){bigTarget=true;makeBin();}
           if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
           if(c.powerup==='PED'){peopleGroup.clear();pedestrians.length=0;}
-          removeGum();prepareAim(true);popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
+          removeGum();prepareAim(true);popup(c.powerup+' POWER-UP!', ({'2X':'DOUBLE POINTS','X4':'QUADRUPLE POINTS','PED':'PEDESTRIANS REMOVED','GUM':'GUM RESTORED + EXTRA SLOT','BIG':'BIGGER TRASHCAN'})[c.powerup] || '');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
         }
         completeTruckBonus();return;
     }
