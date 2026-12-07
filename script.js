@@ -2,9 +2,6 @@
 
 
 
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -661,11 +658,11 @@ function selectStorefrontSigns(level) {
   const rng=worldRng(51931+level*137);
   const candidates=placedBuildings.filter(b=>b.storefrontCandidate&&!b.nearPlayer&&!b.spawnBuilding).map(b=>({b,r:rng()})).sort((a,b)=>a.r-b.r);
   const chosen=[]; const limit=2+Math.floor(rng()*2);
-  const phrases=[0,1,2,3,4];
+  const availablePhraseIndices=[0,1,2,3,4];
   for(const {b} of candidates){
     if(chosen.length>=limit) break;
     if(chosen.some(o=>Math.abs(o.z-b.z)<Math.max(o.d,b.d)+3&&Math.abs(o.x-b.x)<(o.w+b.w)/2+5))continue;
-    const phraseIndex=phrases.splice(Math.floor(rng()*phrases.length),1)[0];
+    const phraseIndex=availablePhraseIndices.splice(Math.floor(rng()*availablePhraseIndices.length),1)[0];
     const paletteIndex=chosen.length%2;
     const {g,w,h,face}=b.storefrontCandidate;
     // V54: large, high-contrast stacked storefront advertisements.
@@ -4797,6 +4794,28 @@ function result(
 }
 
 // V64: local arcade leaderboard and full-run restart.
+// Public Supabase URL and publishable (or anon) key only. Never use a service-role key.
+const leaderboardURL = '';
+const leaderboardKey = '';
+const sharedEnabled = Boolean(leaderboardURL && leaderboardKey);
+let sharedScores = [];
+async function leaderboardRequest(method='GET', entry=null){
+ const url=leaderboardURL.replace(/\/$/,'')+'/rest/v1/gum_scores'+(method==='GET'?'?select=initials,score,floor&order=score.desc,floor.desc&limit=10':'');
+ const response=await fetch(url,{method,headers:{apikey:leaderboardKey,Authorization:'Bearer '+leaderboardKey,'Content-Type':'application/json',Prefer:'return=minimal'},...(entry?{body:JSON.stringify(entry)}:{})});
+ if(!response.ok)throw Error('Leaderboard request failed: '+response.status);
+ return method==='GET'?response.json():null;
+}
+function renderSharedRows(rows,entries){
+ rows.replaceChildren();
+ entries.forEach((r,i)=>{const tr=document.createElement('tr');for(const v of [i+1,r.initials,Number(r.score).toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);});
+ if(!entries.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
+}
+async function refreshShared(rows,note){
+ if(!sharedEnabled)return;
+ note.textContent='LOADING GLOBAL SCORES…';
+ try{sharedScores=await leaderboardRequest();renderSharedRows(rows,sharedScores);note.textContent='GLOBAL HIGH SCORES';}
+ catch(e){note.textContent='GLOBAL SCORES UNAVAILABLE · TRY AGAIN LATER';renderSharedRows(rows,sharedScores);}
+}
 const arcadeKey='wrigleys-gum-drop-high-scores-v1';
 let arcadeScores=[];
 try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
@@ -4807,20 +4826,22 @@ function showArcadeResults(won=false){
   const screen=$('resultScreen');
   const panel=screen.querySelector('.panel');
   panel.classList.add('arcadePanel');
-  panel.innerHTML=`<div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
+  panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
   rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const value of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);});
   if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='BE THE FIRST TO SET A SCORE';tr.append(td);rows.append(tr);}
   const input=$('arcadeInitials');
   input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
-  $('arcadeForm').addEventListener('submit',e=>{
+  $('arcadeForm').addEventListener('submit',async e=>{
     e.preventDefault();if(state!=='out'||!/^[A-Z]{3}$/.test(input.value))return;
+    const submit=$('arcadeForm').querySelector('button');if(submit.disabled)return;submit.disabled=true;
+    if(sharedEnabled){try{await leaderboardRequest('POST',{initials:input.value,score,floor});}catch(err){panel.querySelector('.arcadeNote').textContent='COULD NOT SAVE GLOBAL SCORE · TRY AGAIN';submit.disabled=false;return;}}
     arcadeScores.push({initials:input.value,score,floor});arcadeScores=rankedScores();
     try{localStorage.setItem(arcadeKey,JSON.stringify(arcadeScores));}catch(err){console.warn('Leaderboard could not be saved persistently',err);}
     screen.classList.add('hidden');runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();
   });
-  screen.classList.remove('hidden');input.focus();
+  screen.classList.remove('hidden');input.focus();refreshShared(rows,panel.querySelector('.arcadeNote'));
 }
 
 // ============================================================
@@ -6261,14 +6282,14 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 
 // V66: pauseable scoreboard, restart control, and cleaner HUD.
 const v66Style=document.createElement('style');
-v66Style.textContent=`#hud #message,#hud #aimStatus{display:none!important} #guideToggle{bottom:64px!important} #scoreboardScreen .panel{max-height:92dvh;overflow:auto} #scoreboardScreen button{margin:10px 0 0} #comboPopup.pausedCombo{animation-play-state:paused!important}`;
+v66Style.textContent=`#hud #message,#hud #aimStatus{display:none!important} #guideToggle{bottom:64px!important} #scoreboardScreen .panel{max-height:92dvh;overflow:auto} #scoreboardScreen button{margin:10px 0 0} #scoreboardScreen .arcadePanel h2{font-weight:900;letter-spacing:0;transform:scaleX(1.06);font-size:clamp(30px,6.5vw,58px);margin:8px 0 20px} .pauseActions{display:grid;grid-template-columns:1fr 1fr;gap:12px} #scoreboardScreen .pauseActions button{font-size:clamp(11px,2.7vw,15px);padding:12px 6px;border-color:#174b45;box-shadow:3px 4px 0 #174b45} #pauseRestart{background:#fffdf1;color:#174b45} #resumeGame{background:#ee4145;color:#fffdf1} #comboPopup.pausedCombo{animation-play-state:paused!important}`;
 document.head.append(v66Style);
 const scoreScreen=document.createElement('div');scoreScreen.id='scoreboardScreen';scoreScreen.className='overlay hidden';scoreScreen.setAttribute('role','dialog');scoreScreen.setAttribute('aria-modal','true');scoreScreen.setAttribute('aria-label','Scoreboard');
-scoreScreen.innerHTML=`<div class="panel arcadePanel"><div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>HIGH SCORES</h2><div class="arcadeStats"><div>CURRENT SCORE<strong id="pauseScore"></strong></div><div>CURRENT FLOOR<strong id="pauseFloor"></strong></div></div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="pauseRows"></tbody></table></div><button type="button" id="resumeGame">RESUME GAME [0]</button><div class="arcadeNote">GAME PAUSED · SCORES SAVED ON THIS DEVICE</div></div>`;
+scoreScreen.innerHTML=`<div class="panel arcadePanel"><h2>HIGH SCORES</h2><div class="arcadeStats"><div>CURRENT SCORE<strong id="pauseScore"></strong></div><div>CURRENT FLOOR<strong id="pauseFloor"></strong></div></div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="pauseRows"></tbody></table></div><div class="pauseActions"><button type="button" id="resumeGame">RESUME GAME</button><button type="button" id="pauseRestart">RESTART GAME</button></div><div class="arcadeNote">GAME PAUSED · SCORES SAVED ON THIS DEVICE</div></div>`;
 $('game').append(scoreScreen);
 function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
 function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
-const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [0]');
+const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [ESC]');
 const restartButton=makeHudButton('restartToggle','');
 restartButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M3 8h10a7 7 0 1 1-7 7"/></svg><span>RESTART [9]</span>';
 restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
@@ -6282,11 +6303,11 @@ function toggleScoreboard(){
  $('comboPopup').classList.add('pausedCombo');$('pauseScore').textContent=score.toLocaleString();$('pauseFloor').textContent=floor;
  const rows=$('pauseRows');rows.replaceChildren();rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const v of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);});
  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
- scoreScreen.classList.remove('hidden');$('resumeGame').focus();
+ scoreScreen.classList.remove('hidden');$('resumeGame').focus();refreshShared(rows,scoreScreen.querySelector('.arcadeNote'));
 }
 function restartRun(){if(!activeRun()&&!scoreboardPaused)return;scoreboardPaused=false;scoreScreen.classList.add('hidden');$('comboPopup').classList.remove('pausedCombo');setSkinMenu(false);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();runSeed=newRunSeed();floor=1;score=0;resetStreak();previousTarget=null;firstWalkPending=true;popupTime=0;$('popup').classList.remove('show');resetLevel();refreshRunControls();}
-scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);
-document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(key==='0'||(e.code==='Escape'&&scoreboardPaused)){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
+scoreButton.addEventListener('click',toggleScoreboard);$('resumeGame').addEventListener('click',toggleScoreboard);restartButton.addEventListener('click',restartRun);$('pauseRestart').addEventListener('click',restartRun);
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches?.('input,textarea,select'))return;const key=e.code.replace(/^(Digit|Numpad)/,'');if(e.code==='Escape'){e.preventDefault();toggleScoreboard();}else if(key==='9'){e.preventDefault();restartRun();}},true);
 refreshRunControls();
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
