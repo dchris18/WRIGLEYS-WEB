@@ -3,6 +3,8 @@
 
 
 
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -4824,7 +4826,7 @@ function result(
     resultTimer = gameTimeout(() => {
       resultTimer = null;
       if (state !== 'success') return;
-      if(floor>=20){state='out';if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();showArcadeResults(true);return;}
+      if(floor>=20){showVictoryBonus();return;}
       floor++;
       resetLevel();
     }, perfect ? 2800 : 1200);
@@ -4832,6 +4834,28 @@ function result(
   }
 
   showArcadeResults();
+}
+
+// V80: award the fixed victory bonus once, after the final round popup.
+function showVictoryBonus(){
+  if(state!=='success' || floor!==20)return;
+  state='victory';
+  score+=5000;
+  hud();
+  popupTime=0;
+  $('popup').classList.remove('show');
+  showCombo(5000);
+  $('comboLabel').textContent='ALL 20 FLOORS COMPLETE!';
+  $('comboMultiplier').textContent='YOU WON!';
+  $('comboPoints').textContent='+5,000 POINTS';
+  $('comboStreak').textContent='VICTORY BONUS!';
+  resultTimer=gameTimeout(()=>{
+    resultTimer=null;
+    if(state!=='victory')return;
+    state='out';
+    if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();
+    showArcadeResults(true);
+  },2800);
 }
 
 // V64: local arcade leaderboard and full-run restart.
