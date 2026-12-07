@@ -5,6 +5,9 @@
 
 
 
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -5040,14 +5043,15 @@ async function leaderboardRequest(method='GET', entry=null){
  }
  return entries;
 }
-function renderSharedRows(rows,entries,selected=null){
+function renderSharedRows(rows,entries,selected=null,pending=null){
  rows.replaceChildren();
  entries.forEach((r,i)=>{
   const tr=document.createElement('tr');
+  if(r===pending)tr.classList.add('arcadePendingScore');
   if(selected && (r===selected || (selected.id!=null && r.id!=null && String(r.id)===String(selected.id))))tr.classList.add('arcadeNewScore');
   [i+1,r.initials,Number(r.score).toLocaleString(),r.floor].forEach((v,col)=>{
     const td=document.createElement('td');td.textContent=v;
-    if(i===0 && col===1){
+    if(i===0 && col===1 && r!==pending){
       td.style.position='relative';
       const name=document.createElement('span');name.style.cssText='position:relative;display:inline-block;';name.textContent=v;
       const crown=document.createElement('span');crown.style.cssText='position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:23px;height:20px;display:block;';
@@ -5059,16 +5063,24 @@ function renderSharedRows(rows,entries,selected=null){
  });
  if(!entries.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='NO SCORES YET';tr.append(td);rows.append(tr);}
 }
-async function refreshShared(rows,note){
+async function refreshShared(rows,note,render=entries=>renderSharedRows(rows,entries)){
  if(!sharedEnabled)return;
  note.textContent='LOADING GLOBAL SCORES…';
- try{sharedScores=await leaderboardRequest();if(rows.dataset.submitting)return;renderSharedRows(rows,sharedScores);note.textContent='GLOBAL HIGH SCORES';}
- catch(e){if(rows.dataset.submitting)return;note.textContent='GLOBAL SCORES UNAVAILABLE · TRY AGAIN LATER';renderSharedRows(rows,sharedScores);}
+ try{sharedScores=await leaderboardRequest();if(rows.dataset.submitting)return;render(sharedScores);note.textContent='GLOBAL HIGH SCORES';}
+ catch(e){if(rows.dataset.submitting)return;note.textContent='GLOBAL SCORES UNAVAILABLE · SHOWING LOCAL RANK';render(rankedScores());}
 }
 const arcadeKey='wrigleys-gum-drop-high-scores-v1';
 let arcadeScores=[];
 try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
 function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor);}
+// V91: preview the unsaved score at its estimated rank without persisting it.
+function previewScoreEntries(entries,pending){
+ return [...entries,pending].sort((a,b)=>b.score-a.score||b.floor-a.floor);
+}
+function scrollArcadeRow(rows,selector){
+ const row=rows.querySelector(selector),scroller=rows.closest('.arcadeTable');
+ if(row&&scroller){const r=row.getBoundingClientRect(),c=scroller.getBoundingClientRect();scroller.scrollTop+=r.top-c.top-(scroller.clientHeight-r.height)/2;}
+}
 function showArcadeResults(won=false){
   hideCombo();
   for(const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
@@ -5078,8 +5090,12 @@ function showArcadeResults(won=false){
   panel.innerHTML=`<h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE SCORE</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
-  renderSharedRows(rows,rankedScores());
-  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='BE THE FIRST TO SET A SCORE';tr.append(td);rows.append(tr);}
+  const pending={initials:'',score,floor};
+  const renderPreview=entries=>{
+    renderSharedRows(rows,previewScoreEntries(entries,pending),null,pending);
+    scrollArcadeRow(rows,'.arcadePendingScore');
+  };
+  renderPreview(rankedScores());
   const input=$('arcadeInitials');
   input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);});
   const form=$('arcadeForm');
@@ -5103,10 +5119,9 @@ function showArcadeResults(won=false){
     }else{renderSharedRows(rows,rankedScores(),localEntry);note.textContent='YOUR SCORE HIGHLIGHTED · SCORES SAVED ON THIS DEVICE';}
     form.querySelector('label').hidden=true;input.hidden=true;input.style.display='none';submit.textContent='PLAY AGAIN';submit.disabled=false;
     submit.focus({preventScroll:true});
-    const selectedRow=rows.querySelector('.arcadeNewScore');const scroller=rows.closest('.arcadeTable');
-    if(selectedRow&&scroller){const r=selectedRow.getBoundingClientRect(),c=scroller.getBoundingClientRect();scroller.scrollTop+=r.top-c.top-(scroller.clientHeight-r.height)/2;}
+    scrollArcadeRow(rows,'.arcadeNewScore');
   });
-  screen.classList.remove('hidden');input.focus();refreshShared(rows,panel.querySelector('.arcadeNote'));
+  screen.classList.remove('hidden');input.focus({preventScroll:true});scrollArcadeRow(rows,'.arcadePendingScore');refreshShared(rows,note,renderPreview);
 }
 
 // ============================================================
@@ -6523,7 +6538,7 @@ function selectGumSkin(i, preview=true){
  skinOptions.forEach((b,j)=>{b.style.background=j===i?'#174b45':'#fffdf1';b.style.color=j===i?'#fffdf1':'#174b45';b.setAttribute('aria-pressed',String(j===i));});
  if(preview){
    setSkinMenu(true);
-   skinCloseTimer=setTimeout(()=>setSkinMenu(false),1000);
+   skinCloseTimer=setTimeout(()=>setSkinMenu(false),350);
  }else setSkinMenu(false);
 }
 skinButton.addEventListener('click',()=>setSkinMenu(skinMenu.hidden));
@@ -6549,6 +6564,9 @@ const arcadeStyle=document.createElement('style');arcadeStyle.textContent=`
 .arcadeTable table{width:100%;border-collapse:collapse;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;}
 .arcadeTable th,.arcadeTable td{padding:6px 4px;border-bottom:1px solid #92a58f;text-align:center;}
 .arcadeTable th{font-size:10px;letter-spacing:1px;}
+.arcadeTable tr.arcadePendingScore td{color:#161616!important;border-top:2px solid #ee4145;border-bottom:2px solid #ee4145;}
+.arcadeTable tr.arcadePendingScore td:first-child{border-left:2px solid #ee4145;}
+.arcadeTable tr.arcadePendingScore td:last-child{border-right:2px solid #ee4145;}
 .arcadeTable tr.arcadeNewScore td{background:#ee4145!important;color:#fffdf1!important;}
 .arcadeTable tr.arcadeNewScore svg :is(path,ellipse){fill:#fffdf1!important;}
 #arcadeForm{display:grid;justify-items:center;gap:9px;font-size:12px;font-weight:900;letter-spacing:1px;}
