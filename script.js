@@ -1,13 +1,4 @@
 
-
-
-
-
-
-
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -26,6 +17,15 @@ document.querySelectorAll('link[rel~="icon"]').forEach(link => link.remove());
 document.head.append(tabIcon);
 
 const $ = id => document.getElementById(id);
+// V92: set to true to restore the branded startup loading screen.
+const SHOW_LOADING_SCREEN = false;
+if (!SHOW_LOADING_SCREEN && $('loadingScreen')) {
+  $('loadingScreen').style.setProperty('display', 'none', 'important');
+}
+
+function powerupBonusPoints(currentFloor) {
+  return currentFloor <= 5 ? 100 : currentFloor <= 10 ? 250 : currentFloor <= 15 ? 500 : 1000;
+}
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 
@@ -4845,7 +4845,12 @@ function updateFlight(dt) {
           if(c.powerup==='BIG'){bigTarget=true;makeBin();}
           if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
           if(c.powerup==='PED'){peopleGroup.clear();pedestrians.length=0;}
-          removeGum();prepareAim(true);popup(c.powerup+' POWER-UP!', ({'2X':'DOUBLE POINTS','X4':'QUADRUPLE POINTS','PED':'PEDESTRIANS REMOVED','GUM':'GUM RESTORED + EXTRA SLOT','BIG':'BIGGER TRASHCAN'})[c.powerup] || '');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
+          const bonus = powerupBonusPoints(floor);
+          score += bonus;
+          const description = ({'2X':'DOUBLE POINTS','X4':'QUADRUPLE POINTS','PED':'PEDESTRIANS REMOVED','GUM':'GUM RESTORED + EXTRA SLOT','BIG':'BIGGER TRASHCAN'})[c.powerup] || '';
+          removeGum();prepareAim(true);
+          popup(c.powerup+' POWER-UP!', description+' · +'+bonus.toLocaleString()+' POINTS');
+          message(c.powerup+' POWER-UP · GUM REFUNDED');return;
         }
         completeTruckBonus();return;
     }
@@ -6684,13 +6689,14 @@ $('hud').append(gameplayLogo);
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
- const setProgress = n => window.gumLoadingProgress?.(n);
+ const setProgress = n => { if (SHOW_LOADING_SCREEN) window.gumLoadingProgress?.(n); };
  setProgress(.12);
  $('hud').classList.remove('hidden');
  resetLevel();
  setProgress(.28);
  let ready=false;
- const logoReady = window.gumLoadingLogoReady || Promise.resolve();
+ const logoReady = SHOW_LOADING_SCREEN ? (window.gumLoadingLogoReady || Promise.resolve()) : Promise.resolve();
+ if (!SHOW_LOADING_SCREEN) renderer.render(scene,camera);
  Promise.allSettled([startupAds,introGifReady,startupBanner,logoReady,document.fonts?.ready]).then(()=>{ready=true;});
  while(!ready || texturePending>0){
    setProgress(Math.min(.92,.28+.64*textureFinished/Math.max(1,textureStarted)));
@@ -6700,7 +6706,7 @@ async function launchV56(){
  if(renderer.compileAsync) await renderer.compileAsync(scene,camera); else renderer.compile(scene,camera);
  renderer.render(scene,camera);
  setProgress(1);
- await new Promise(resolve=>setTimeout(resolve,350));
+ if (SHOW_LOADING_SCREEN) await new Promise(resolve=>setTimeout(resolve,350));
  startupPreparing=false;
  $('loadingScreen')?.remove();
  showIntroGif();
