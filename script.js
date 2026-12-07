@@ -1,9 +1,6 @@
 
 
 
-
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2253,14 +2250,15 @@ function createCity(level) {
   }
 
   // Original moving traffic.
-  const kinds=level>=10?["X4"]:["2X","BIG","GUM"];
+  const kinds=level>=10?["X4","PED"]:["2X","BIG","GUM","PED"];
+  const garbageSlot = rand()<.5 ? 7 : 6;
   const powerSlots=new Map();
   if(Math.random()<.78){const slot=Math.random()<.5?4:9;powerSlots.set(slot,kinds[Math.floor(Math.random()*kinds.length)]);if(Math.random()<.16)powerSlots.set(slot===4?9:4,kinds[Math.floor(Math.random()*kinds.length)]);}
 
   for (let i = 0; i < 13; i++) {
-    if ((level - 1) % 3 === 0 && i === 7) {
+    if ((level - 1) % 3 === 0 && i === garbageSlot) {
       for (let k=0;k<5;k++) rand();
-      garbageTruck(-30, 1);
+      garbageTruck(i % 2 ? -30 : -38, i % 2 ? 1 : -1);
       continue;
     }
     car(
@@ -2282,7 +2280,7 @@ function createCity(level) {
   for(const dir of [-1,1]){
     const bonus=cars.find(c=>c.dir===dir&&c.bonusTruck)||cars.find(c=>c.dir===dir&&c.powerup);
     if(!bonus)continue;
-    const shift=trafficLength/2-(bonus.bonusTruck?26+Math.random()*8:20+Math.random()*18)-bonus.u;
+    const shift=trafficLength/2-(bonus.bonusTruck?32+Math.min(12,level*.6)+rand()*6:20+Math.random()*18)-bonus.u;
     for(const c of cars.filter(c=>c.dir===dir)){c.u=((c.u+shift)%trafficLength+trafficLength)%trafficLength;c.g.position.x=dir*(c.u-trafficLength/2);c.previousX=c.g.position.x;}
   }
 
@@ -4550,17 +4548,19 @@ function completeTruckBonus(){
   removeGum();
   const perfect=shotsTaken===1;
   if(perfect){perfectStreak++;comboMultiplier=2**perfectStreak;}else resetStreak();
-  const points=floor*100*roundMultiplier*(perfect?comboMultiplier:1);
+  const bonusPoints=500*Math.ceil(floor/5);
+  const points=floor*100*roundMultiplier*(perfect?comboMultiplier:1)+bonusPoints;
+  const nextFloor=Math.min(20,floor+2);
   score+=points;
   hud();
   for(const id of ['crosshair','powerHud','aimStatus']) $(id).classList.add('hidden');
   message('SPECIAL DELIVERY!');
   showCombo(points);
   $('comboLabel').textContent='SPECIAL DELIVERY!';
-  $('comboMultiplier').textContent='+1 BONUS FLOOR';
+  $('comboMultiplier').textContent='+'+bonusPoints.toLocaleString()+' BONUS';
   $('comboMultiplier').classList.add('truckCombo');
-  $('comboStreak').textContent='SKIPPING TO FLOOR '+(floor+2);
-  resultTimer=gameTimeout(()=>{resultTimer=null;if(state!=='truckBonus')return;floor+=2;resetLevel();},2800);
+  $('comboStreak').textContent=nextFloor===floor+2?'SKIPPING TO FLOOR '+nextFloor:'FINAL FLOOR NEXT';
+  resultTimer=gameTimeout(()=>{resultTimer=null;if(state!=='truckBonus')return;floor=nextFloor;resetLevel();},2800);
 }
 function updateFlight(dt) {
   if (
@@ -4602,6 +4602,7 @@ function updateFlight(dt) {
           if(c.powerup==='X4')roundMultiplier=4;
           if(c.powerup==='BIG'){bigTarget=true;makeBin();}
           if(c.powerup==='GUM'){gumCapacity++;shots=gumCapacity;}
+          if(c.powerup==='PED'){peopleGroup.clear();pedestrians.length=0;}
           removeGum();prepareAim(true);popup(c.powerup+' POWER-UP!');message(c.powerup+' POWER-UP · GUM REFUNDED');return;
         }
         completeTruckBonus();return;
@@ -4745,6 +4746,7 @@ function result(
     resultTimer = gameTimeout(() => {
       resultTimer = null;
       if (state !== 'success') return;
+      if(floor>=20){state='out';if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();showArcadeResults(true);return;}
       floor++;
       resetLevel();
     }, perfect ? 2800 : 1200);
@@ -4759,13 +4761,13 @@ const arcadeKey='wrigleys-gum-drop-high-scores-v1';
 let arcadeScores=[];
 try { const data=JSON.parse(localStorage.getItem(arcadeKey)||'[]'); if(Array.isArray(data)) arcadeScores=data.filter(r=>r&&/^[A-Z]{3}$/.test(r.initials)&&Number.isFinite(r.score)&&Number.isFinite(r.floor)); } catch(e) { console.warn('Leaderboard storage unavailable',e); }
 function rankedScores(){return arcadeScores.slice().sort((a,b)=>b.score-a.score||b.floor-a.floor).slice(0,10);}
-function showArcadeResults(){
+function showArcadeResults(won=false){
   hideCombo();
   for(const id of ['crosshair','powerHud','aimStatus','message']) $(id).classList.add('hidden');
   const screen=$('resultScreen');
   const panel=screen.querySelector('.panel');
   panel.classList.add('arcadePanel');
-  panel.innerHTML=`<div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>GAME OVER!</h2><div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
+  panel.innerHTML=`<div class="arcadeEyebrow">WRIGLEY’S GUM DROP</div><h2>${won?'YOU WIN!':'GAME OVER!'}</h2>${won?'<div class="arcadeEyebrow">FINAL FLOOR COMPLETE</div>':''}<div class="arcadeStats"><div>FINAL SCORE<strong id="arcadeScore"></strong></div><div>FLOOR REACHED<strong id="arcadeFloor"></strong></div></div><div class="arcadeEyebrow">HIGH SCORES</div><div class="arcadeTable"><table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>FLOOR</th></tr></thead><tbody id="arcadeRows"></tbody></table></div><form id="arcadeForm"><label for="arcadeInitials">ENTER YOUR INITIALS</label><input id="arcadeInitials" maxlength="3" minlength="3" pattern="[A-Z]{3}" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAA"><button type="submit">SAVE &amp; PLAY AGAIN</button></form><div class="arcadeNote">SCORES SAVED ON THIS DEVICE</div>`;
   $('arcadeScore').textContent=score.toLocaleString(); $('arcadeFloor').textContent=floor;
   const rows=$('arcadeRows');
   rankedScores().forEach((r,i)=>{const tr=document.createElement('tr');for(const value of [i+1,r.initials,r.score.toLocaleString(),r.floor]){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);});
