@@ -702,34 +702,47 @@ function populateAdvertisements() {
 
   advertisementBag = [];
 
-  // V76: prioritize visible central locations and reserve spacing across ad types.
+  // V81: reserve most advertisements for the first row across the street.
+  // Use the run/floor RNG for both placement and artwork; never pin a poster
+  // to the same central street slot simply because it is closest.
   const occupied = [];
-  const candidates = [];
+  const front = [], other = [];
+  const signs = placedBuildings.filter(b=>b.hasStorefrontSign);
   for (const b of placedBuildings) {
-    if (b.spawnBuilding || b.hasStorefrontSign) continue;
-    if (Math.abs(b.x)>95 || b.z < -115 || b.z>22) continue;
-    const distance=Math.hypot(b.x,b.z+4.66);
-    if(distance>130) continue;
-    candidates.push({x:b.x,z:b.z,b,priority:distance+adRand()*48});
+    if (b.spawnBuilding || b.hasStorefrontSign || !b.wallGroup) continue;
+    if (Math.abs(b.x)>105 || b.z < -115 || b.z>22) continue;
+    const isFront = !b.nearPlayer && Math.abs(b.z+58)<4;
+    const c={x:b.x,z:b.z,b,priority:adRand()*100+Math.abs(b.x)*.25};
+    (isFront?front:other).push(c);
   }
-  for(const x of [-48,-23,23,48]) {
-    candidates.push({x,z:-23,priority:Math.abs(x)+18+adRand()*40});
+  const sort = list=>list.sort((a,b)=>a.priority-b.priority);
+  sort(front); sort(other);
+  const limit=8+Math.floor(adRand()*2);
+  const frontGoal=5+Math.floor(adRand()*2);
+  function fits(c){
+    return !occupied.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<(c.b&&o.b?18:23)) &&
+      !signs.some(b=>Math.abs(c.z-b.z)<14 && Math.abs(c.x-b.x)<((c.b?.w||4.4)+b.w)/2+3);
   }
-  for(const x of [-35,35]) {
-    candidates.push({x,z:-45,priority:Math.abs(x)+38+adRand()*40});
+  function place(c){
+    if(!fits(c))return false;
+    if(c.b) wallAdvertisement(c.b);
+    else streetBillboard(c.x,c.z,(adRand()-.5)*.2);
+    occupied.push(c); return true;
   }
-  candidates.sort((a,b)=>a.priority-b.priority);
-  const limit=7+Math.floor(adRand()*3);
-  for(const c of candidates){
-    if(occupied.length>=limit) break;
-    if(occupied.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<23)) continue;
-    if(placedBuildings.some(b=>b.hasStorefrontSign&&Math.hypot(c.x-b.x,c.z-b.z)<(c.b?16:10))) continue;
-    if(c.b){
-      if(!c.b.nearPlayer&&c.b.h>12&&adRand()<.22) rooftopBillboard(c.b);
-      else wallAdvertisement(c.b);
-    }else streetBillboard(c.x,c.z,(adRand()-.5)*.2);
-    occupied.push(c);
+  for(const c of front){if(occupied.length>=frontGoal)break;place(c);}
+  // Fill remaining slots with nearby facades, with occasional street posters.
+  // Street posters no longer automatically occupy the two closest positions.
+  const street=[];
+  for(const x of [-48,-23,23,48])street.push({x,z:-23,priority:adRand()*100+35});
+  for(const x of [-35,35])street.push({x,z:-45,priority:adRand()*100+35});
+  let streetCount=0;
+  for(const c of sort([...other,...street])){
+    if(occupied.length>=limit)break;
+    if(!c.b&&streetCount>=2)continue;
+    if(place(c)&&!c.b)streetCount++;
   }
+  // If other locations are blocked, use any remaining well-spaced front facade.
+  for(const c of front){if(occupied.length>=limit)break;place(c);}
 }
 
 // ============================================================
@@ -2148,7 +2161,9 @@ function createCity(level) {
   }
   for (const x of junctionXs) {
     for (let z = -216; z <= 17; z += 9) {
-      if (junctionZs.some(j => Math.abs(z-j) < 11)) continue;
+      // V81: no center stripes on the short road approaches on the player's
+      // side of the main street. Keep all other road markings and crossings.
+      if (z > -27 || junctionZs.some(j => Math.abs(z-j) < 11)) continue;
       box(city, .28, .02, 3.6, M.line, x, .12, z, .005);
     }
   }
