@@ -1,5 +1,10 @@
 
 
+
+
+
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -697,45 +702,31 @@ function populateAdvertisements() {
 
   advertisementBag = [];
 
+  // V75: keep vintage ads near the main street and balcony only.
+  // Half the previous placement probabilities; distant blocks get none.
   for (const b of placedBuildings) {
     if (b.spawnBuilding || b.hasStorefrontSign) continue;
+    if (Math.hypot(b.x, b.z + 4.66) > 105 || b.z < -80) continue;
 
     const chance = adRand();
-
     if (b.nearPlayer) {
-      if (b.primaryNeighbor || chance < .6) {
+      if (chance < (b.primaryNeighbor ? .5 : .30)) {
         wallAdvertisement(b);
-      } else if (chance < .85) {
+      } else if (!b.primaryNeighbor && chance < .425) {
         rooftopBillboard(b);
       }
-
-      continue;
-    }
-
-    if (chance < .30) {
+    } else if (chance < .15) {
       wallAdvertisement(b);
-    } else if (
-      chance < .46 &&
-      b.h > 9
-    ) {
+    } else if (chance < .23 && b.h > 9) {
       rooftopBillboard(b);
     }
   }
 
   for (const x of [-62, -27, 27, 62]) {
-    if (adRand() < .8) {
-      streetBillboard(
-        x,
-        -23,
-        (adRand() - .5) * .3
-      );
-    }
+    if (adRand() < .4) streetBillboard(x, -23, (adRand() - .5) * .3);
   }
-
-  for (const x of [-85, -40, 40, 85]) {
-    if (adRand() < .6) {
-      streetBillboard(x, -45);
-    }
+  for (const x of [-40, 40]) {
+    if (adRand() < .3) streetBillboard(x, -45);
   }
 }
 
@@ -1042,12 +1033,20 @@ function windowPlanter(parent,x,y,z,width=.95,depth=.40) {
     salt: 9803
   });
 }
+function simplifyDistantPlant(g,isTree){
+  const leaves=g.children.filter(o=>o.isMesh&&botanicalMaterials.includes(o.material));
+  if(!leaves.length)return;
+  if(!isTree){const main=leaves.reduce((a,b)=>a.scale.lengthSq()>b.scale.lengthSq()?a:b);const material=main.material;g.clear();botanicalPart(g,botanicalGeo.ico,material,0,.55,0,1.42,.88,1.05);}
+  else {for(const o of leaves)if(o.geometry===botanicalGeo.round)o.geometry=botanicalGeo.ico;}
+  g.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+}
 function tree(x,z,size=1,family='mixed') {
   if(!furnitureClear(x,z,1.85*size))return;
   const r=botanicalRandom(x,z,1031),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.setScalar(size);
   g.rotation.y=r()*Math.PI*2;city.add(g);
   botanicalTree(g,r,pickTreeStyle(r,family));
+  if(floor>5&&Math.hypot(x,z)>125)simplifyDistantPlant(g,true);
   botanicalSites.push({x,z,r:1.8*size});
 }
 function shrub(x,z,size=.95,family='mixed') {
@@ -1055,6 +1054,7 @@ function shrub(x,z,size=.95,family='mixed') {
   const r=botanicalRandom(x,z,7103),g=new THREE.Group();
   g.position.set(x,botanicalSurface(x,z),z);g.scale.set(size*1.35,size*.9,size*1.35);city.add(g);
   lawnBush(g,r);
+  if(floor>5&&Math.hypot(x,z)>125)simplifyDistantPlant(g,false);
   botanicalSites.push({x,z,r:1.65*size});
 }
 function planter(x,z,kind='shrub') {
@@ -1944,6 +1944,17 @@ function car(x,z,m,dir=1,powerup=null) {
     const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
     c.label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false}));c.label.scale.set(3.5,1.75,1);c.label.position.set(-1.5,3.0,0);g.add(c.label);
   }
+  if(!powerup && floor>5){
+    const detail=new THREE.Group(); for(const child of [...g.children])detail.add(child);g.add(detail);
+    const simple=new THREE.Group();g.add(simple);simple.visible=false;
+    const slab=(a,b,d,material,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(a,b,d),material);o.position.set(x,y,z);simple.add(o);};
+    slab(L,.62,W,paint,0,.74,0);
+    carPrism(simple,rect(rear,front,w-.06),rect(roofRear,roofFront,w-.20),1.04,roofY,carGlass);
+    slab(Math.max(.2,roofFront-roofRear),.09,W-.4,paint,(roofRear+roofFront)/2,roofY,0);
+    for(const xx of [-axle,axle])for(const side of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.25,8),carRubber);wheel.rotation.x=Math.PI/2;wheel.position.set(xx,radius,side*w);simple.add(wheel);}
+    simple.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+    Object.assign(c,{detail,simple,lowDetail:false});
+  }
   cars.push(c);
 }
 
@@ -2610,7 +2621,7 @@ function updatePeople(dt, pose=true) {
     p.gaitBlend=lerp(p.gaitBlend,targetBlend,1-Math.exp(-dt*8));
     if(pose) {
       const distance=p.g.position.distanceTo(camera.position);
-      const low=p.lowDetail?distance>32:distance>40;
+      const low=floor>5 && (p.lowDetail?distance>32:distance>40);
       if(low!==p.lowDetail){p.lowDetail=low;p.detail.visible=!low;p.simple.visible=low;}
       if(low){
         p.g.position.y=r.y;
@@ -2645,7 +2656,8 @@ function updateCars(dt) {
       }
       c.u=(c.u+move)%trafficLength;
       c.g.position.x=dir*(c.u-trafficLength/2);
-      for(const wheel of c.wheels) wheel.rotation.z-=move/c.radius;
+      if(c.simple){const distance=c.g.position.distanceTo(camera.position);const low=floor>5&&(c.lowDetail?distance>64:distance>78);if(low!==c.lowDetail){c.lowDetail=low;c.detail.visible=!low;c.simple.visible=low;}}
+      if(!c.lowDetail)for(const wheel of c.wheels) wheel.rotation.z-=move/c.radius;
     });
   }
 }
@@ -5466,8 +5478,8 @@ function v17CreateSkyline(level) {
     // Preserve detailed windows on the nearer outskirts.
     // Faraway buildings use fewer windows for performance.
 
-    const floorSpacing = detailed ? 3.2 : 4.8;
-    const windowSpacing = detailed ? 2.7 : 4.4;
+    const floorSpacing = detailed ? 3.2 : (level>5?6.4:4.8);
+    const windowSpacing = detailed ? 2.7 : (level>5?5.8:4.4);
 
     const rows = Math.max(
       1,
@@ -5570,7 +5582,7 @@ function v17CreateSkyline(level) {
 
       const distance = Math.hypot(x, z);
 
-      const detailed = distance < 290;
+      const detailed = distance < (level>5?180:290);
 
       // Occasional open areas prevent a monotonous skyline.
 
@@ -5917,6 +5929,7 @@ function v32Landscape(level) {
       g.scale.set(size*1.35,size*.9,size*1.35);
       lawnBush(g,random);
     }
+    if(level>5 && (!near || Math.hypot(x,z)>125)) simplifyDistantPlant(g,isTree);
     g.updateMatrixWorld(true);
     g.traverse(o=>{
       if(!o.isMesh)return;
@@ -6241,15 +6254,14 @@ skinButton.style.cssText='display:block;margin:0 0 0 auto;padding:10px 13px;font
 const skinMenu=document.createElement('div');
 skinMenu.hidden=true; skinMenu.id='skinMenu';
 skinButton.setAttribute('aria-controls','skinMenu');
-skinMenu.style.cssText='position:absolute;right:0;bottom:48px;width:205px;padding:8px;background:#d8e2c8;border:2px solid #174b45;border-radius:12px;box-shadow:4px 5px 0 #174b45;';
+skinMenu.style.cssText='position:absolute;right:0;bottom:48px;width:max-content;max-width:calc(100vw - 40px);padding:8px;background:#d8e2c8;border:2px solid #174b45;border-radius:12px;box-shadow:4px 5px 0 #174b45;';
 const skinOptions=gumSkins.map((skin,i)=>{
  const b=document.createElement('button'); b.type='button';
  b.style.cssText='display:flex;align-items:center;gap:9px;width:100%;margin:0 0 5px;padding:9px;border:2px solid #174b45;border-radius:8px;box-shadow:none;font-size:11px;text-align:left;';
  const swatch=document.createElement('span'); swatch.style.cssText='width:31px;height:23px;flex:none;background:'+skin.color+';mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Red%20Diagonal%20Rounded%20Tag.png") center/contain no-repeat;';
  const iconWrap=document.createElement('span');iconWrap.style.cssText='display:flex;align-items:center;flex:none;filter:drop-shadow(0 0 1px #174b45) drop-shadow(0 1px 0 #174b45);';iconWrap.append(swatch);
- const name=document.createElement('span');name.textContent=skin.name;name.style.flex='1';
- const key=document.createElement('span');key.textContent=skin.key;
- b.append(iconWrap,name,key); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
+ const name=document.createElement('span');name.textContent=skin.name+' ['+skin.key+']';name.style.whiteSpace='nowrap';
+ b.append(iconWrap,name); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
 });
 function setSkinMenu(open){
  skinMenu.hidden=!open;skinButton.setAttribute('aria-expanded',String(open));
