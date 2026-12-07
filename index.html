@@ -33,5 +33,5 @@ let loadingProgress=0;window.gumLoadingProgress=n=>{loadingProgress=Math.max(loa
 window.gumLoadingLogoReady=new Promise(resolve=>{const img=document.getElementById('loadingLogo');let attempt=0;img.onload=resolve;img.onerror=()=>{if(attempt++===0){img.src='./Icons/'+encodeURIComponent("Bold Cream WRIGLEY'S Logo Text (1).png");}else{img.hidden=true;document.getElementById('loadingFallback').hidden=false;resolve();}};img.src='./Icons/'+encodeURIComponent('Bold Cream WRIGLEY’S Logo Text (1).png');});
 window.gumLoadingProgress(.04);
 </script>
-<script type="module">import('./script.js?v=73').catch(e=>{document.getElementById('loadingScreen')?.remove();document.getElementById('errorText').textContent=e.message;document.getElementById('errorScreen').classList.remove('hidden');console.error(e)});</script>
+<script type="module">import('./script.js?v=88').catch(e=>{document.getElementById('loadingScreen')?.remove();document.getElementById('errorText').textContent=e.message;document.getElementById('errorScreen').classList.remove('hidden');console.error(e)});</script>
 </body></html>
