@@ -3,11 +3,20 @@
 
 
 
+
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// V103: isolate mobile and desktop at startup; only one game initializes.
-if (window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
+// V105: choose the phone/tablet build by device identity, not touch capability.
+// Touchscreen laptops and desktops must retain the original V98 HUD.
+const gumUA = navigator.userAgent || '';
+const gumIsIPad = /Macintosh/i.test(gumUA) && navigator.maxTouchPoints > 1;
+const gumIsMobile = /Android|iPhone|iPad|iPod|Windows Phone|Mobile|Tablet|Silk/i.test(gumUA)
+  || gumIsIPad || navigator.userAgentData?.mobile === true;
+document.documentElement.classList.toggle('gumMobile', gumIsMobile);
+document.documentElement.dataset.gumLayout = gumIsMobile ? 'mobile' : 'desktop';
+if (gumIsMobile) {
 
 // ============================================================
 // GUM SPIT V1
@@ -26,7 +35,7 @@ document.head.append(tabIcon);
 const $ = id => document.getElementById(id);
 // V99: responsive touch layout; mouse and keyboard remain available.
 const mobileMedia = matchMedia('(pointer: coarse) and (hover: none)');
-let mobileLayout = mobileMedia.matches;
+let mobileLayout = true;
 let touchAim = null;
 let ignoreMouseUntil = 0;
 const touchHint = () => mobileLayout ? 'DRAG TO AIM · HOLD TO CHARGE · RELEASE TO SPIT' : 'MOUSE TO AIM · HOLD CLICK TO CHARGE';
@@ -6957,7 +6966,7 @@ for (const [button,label] of [[guideToggle,"Aim guide"],[scoreButton,"Scoreboard
 
 function resizeMobileGame(){
   cancelTouchAim();
-  mobileLayout=mobileMedia.matches;
+  mobileLayout=true;
   document.documentElement.classList.toggle('gumMobile',mobileLayout);
   positionRestart();
   const w=innerWidth,h=innerHeight;
@@ -13793,6 +13802,24 @@ gameplayLogoStyle.textContent = `
 `;
 document.head.append(gameplayLogoStyle);
 $('hud').append(gameplayLogo);
+
+// V106: desktop feedback typography only; retain original desktop HUD and sizing.
+const desktopFeedbackStyle = document.createElement('style');
+desktopFeedbackStyle.textContent = `
+html[data-gum-layout="desktop"] :is(#comboLabel,#comboMultiplier,#comboPoints,#comboStreak,#popup),
+html[data-gum-layout="desktop"] #popup span {
+  font-family:Arial,Helvetica,sans-serif!important;
+  font-style:normal!important;font-weight:900!important;
+  letter-spacing:.015em!important;line-height:1.2!important;
+  color:#ee4145!important;-webkit-text-fill-color:#ee4145!important;
+  -webkit-text-stroke:0!important;
+  text-shadow:0 1px 2px #174b45,0 0 4px #fffdf1!important;
+  filter:none!important;
+}
+html[data-gum-layout="desktop"] :is(#comboLabel,#comboMultiplier,#comboPoints,#comboStreak,#popup)::before,
+html[data-gum-layout="desktop"] :is(#comboLabel,#comboMultiplier,#comboPoints,#comboStreak,#popup)::after {content:none!important;}
+`;
+document.head.append(desktopFeedbackStyle);
 
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
