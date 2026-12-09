@@ -4,7 +4,6 @@
 
 
 
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -23,6 +22,16 @@ document.querySelectorAll('link[rel~="icon"]').forEach(link => link.remove());
 document.head.append(tabIcon);
 
 const $ = id => document.getElementById(id);
+// V99: responsive touch layout; mouse and keyboard remain available.
+const mobileMedia = matchMedia('(pointer: coarse) and (hover: none)');
+let mobileLayout = mobileMedia.matches;
+let touchAim = null;
+let ignoreMouseUntil = 0;
+const touchHint = () => mobileLayout ? 'DRAG TO AIM · HOLD TO CHARGE · RELEASE TO SPIT' : 'MOUSE TO AIM · HOLD CLICK TO CHARGE';
+const viewportMeta = document.querySelector('meta[name="viewport"]');
+if (viewportMeta && !viewportMeta.content.includes('viewport-fit')) viewportMeta.content += ',viewport-fit=cover';
+document.documentElement.classList.toggle('gumMobile', mobileLayout);
+
 // V92: set to true to restore the branded startup loading screen.
 const SHOW_LOADING_SCREEN = true;
 if (!SHOW_LOADING_SCREEN && $('loadingScreen')) {
@@ -81,7 +90,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobileLayout ? 1.25 : 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
@@ -105,7 +114,7 @@ const sun = new THREE.DirectionalLight(
 
 sun.position.set(-45, 85, -30);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(mobileLayout ? 1024 : 2048, mobileLayout ? 1024 : 2048);
 
 Object.assign(sun.shadow.camera, {
   left: -100,
@@ -3935,10 +3944,11 @@ function hud() {
     Math.abs(horizontal) >= Math.abs(forward)
       ? (horizontal > 0 ? 'right' : 'left')
       : (forward > 0 ? 'up' : 'down');
-  $('wind').innerHTML = (direction === 'calm'
+  const windMarkup = (direction === 'calm'
     ? '<span class="wind-calm" aria-label="No wind"></span>'
     : `<img class="wind-icon" src="./Icons/arrow_${direction}.png" alt="${direction}">`)
     + `<span>${magnitude.toFixed(1)}</span>`;
+  if ($('wind').dataset.markup !== windMarkup) { $('wind').innerHTML = windMarkup; $('wind').dataset.markup = windMarkup; }
 
   $('powerText').textContent =
     Math.round(power) + '%';
@@ -3946,6 +3956,9 @@ function hud() {
   $('powerFill').style.width =
     power + '%';
 
+  const shotsKey = `${gumCapacity}:${shots}`;
+  if ($('shots').dataset.shotsKey === shotsKey) return;
+  $('shots').dataset.shotsKey = shotsKey;
   $('shots').innerHTML =
     '<div>GUM LEFT</div>' +
     '<div class="pieces">' +
@@ -4007,8 +4020,8 @@ function updateAimStatus() {
 
     $('aimHint').textContent =
       charging
-        ? 'RELEASE AT YOUR DESIRED POWER'
-        : 'MOUSE TO AIM · HOLD CLICK TO CHARGE';
+        ? (mobileLayout ? 'RELEASE TO SPIT' : 'RELEASE AT YOUR DESIRED POWER')
+        : touchHint();
 
     $('crosshair').classList.remove(
       'aimLocked'
@@ -4507,7 +4520,7 @@ document.addEventListener(
       document.pointerLockElement ===
       renderer.domElement;
 
-    if (!locked && charging) {
+    if (!locked && charging && !touchAim) {
       charging = false;
       power = MIN_POWER;
 
@@ -4528,7 +4541,7 @@ document.addEventListener(
   'mousemove',
   e => {
     if (
-      scoreboardPaused || restartPending || state !== 'aiming' ||
+      touchAim || performance.now() < ignoreMouseUntil || e.sourceCapabilities?.firesTouchEvents || scoreboardPaused || restartPending || state !== 'aiming' ||
       (!locked && e.target !== renderer.domElement) ||
       !skinMenu.hidden ||
       isHard()
@@ -4635,7 +4648,7 @@ renderer.domElement.addEventListener(
   'mousedown',
   e => {
     if (
-      e.button !== 0 || scoreboardPaused || restartPending ||
+      e.button !== 0 || touchAim || performance.now() < ignoreMouseUntil || e.sourceCapabilities?.firesTouchEvents || scoreboardPaused || restartPending ||
       state !== 'aiming'
     ) return;
 
@@ -4668,7 +4681,7 @@ document.addEventListener(
   'mouseup',
   e => {
     if (
-      e.button === 0 &&
+      e.button === 0 && !touchAim && performance.now() >= ignoreMouseUntil && !e.sourceCapabilities?.firesTouchEvents &&
       charging
     ) {
       releaseCharge();
@@ -5225,7 +5238,7 @@ function showArcadeResults(won=false){
     submit.focus({preventScroll:true});
     scrollArcadeRow(rows,'.arcadeNewScore');
   });
-  screen.classList.remove('hidden');(qualifies?input:form.querySelector('button')).focus({preventScroll:true});scrollArcadeRow(rows,'.arcadePendingScore');refreshShared(rows,note,renderPreview);
+  screen.classList.remove('hidden');if(!mobileLayout || !qualifies)(qualifies?input:form.querySelector('button')).focus({preventScroll:true});scrollArcadeRow(rows,'.arcadePendingScore');refreshShared(rows,note,renderPreview);
 }
 
 // ============================================================
@@ -6582,7 +6595,7 @@ const guideToggle = document.createElement('button');
 guideToggle.id = 'guideToggle';
 guideToggle.type = 'button';
 const guideIcon = '<span class="hudAssetIcon hudGuideIcon" aria-hidden="true"></span>';
-function renderGuideLabel(){guideToggle.innerHTML=guideIcon+'<span>AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF')+' [1]</span>';}
+function renderGuideLabel(){guideToggle.innerHTML=guideIcon+'<span>AIM GUIDE: '+(aimGuideEnabled?'ON':'OFF')+'<span class="desktopKey"> [1]</span></span>';}
 renderGuideLabel();
 guideToggle.setAttribute('aria-pressed','false');
 guideToggle.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:3;margin:0;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
@@ -6614,7 +6627,7 @@ skinUI.id='skinUI';
 skinUI.hidden=true;
 skinUI.style.cssText='position:absolute;bottom:20px;right:20px;z-index:4;pointer-events:auto;';
 const skinButton=document.createElement('button');
-skinButton.type='button'; skinButton.innerHTML='<span class="skinButtonTag" aria-hidden="true"></span><span>SKINS [2]</span>';
+skinButton.type='button'; skinButton.innerHTML='<span class="skinButtonTag" aria-hidden="true"></span><span>SKINS<span class="desktopKey"> [2]</span></span>';
 skinButton.setAttribute('aria-expanded','false');
 skinButton.style.cssText='display:flex;align-items:center;gap:7px;margin:0 0 0 auto;padding:10px 13px;font-size:11px;border:2px solid #174b45;border-radius:10px;background:#fffdf1;color:#174b45;box-shadow:3px 4px 0 #174b45;pointer-events:auto;';
 const skinMenu=document.createElement('div');
@@ -6626,7 +6639,7 @@ const skinOptions=gumSkins.map((skin,i)=>{
  b.style.cssText='display:flex;align-items:center;gap:9px;width:100%;margin:0 0 5px;padding:9px;border:2px solid #174b45;border-radius:8px;box-shadow:none;font-size:11px;text-align:left;';
  const swatch=document.createElement('span'); swatch.style.cssText='width:31px;height:23px;flex:none;background:'+skin.color+';mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;-webkit-mask:url("./Icons/Minimal%20Red%20Angled%20Label%20Tag.png") center/contain no-repeat;';
  const iconWrap=document.createElement('span');iconWrap.style.cssText='display:flex;align-items:center;flex:none;filter:drop-shadow(0 0 1px #174b45) drop-shadow(0 1px 0 #174b45);';iconWrap.append(swatch);
- const name=document.createElement('span');name.textContent=skin.name+' ['+skin.key+']';name.style.whiteSpace='nowrap';
+ const name=document.createElement('span');name.textContent=skin.name;const shortcut=document.createElement('span');shortcut.className='desktopKey';shortcut.textContent=' ['+skin.key+']';name.append(shortcut);name.style.whiteSpace='nowrap';
  b.append(iconWrap,name); b.addEventListener('click',()=>selectGumSkin(i));skinMenu.append(b);return b;
 });
 let skinCloseTimer;
@@ -6695,7 +6708,7 @@ bindArcadeReset(scoreScreen,()=>renderSharedRows($('pauseRows'),rankedScores()))
 function activeRun(){return !startupPreparing && !['idle','intro','out'].includes(state);}
 function makeHudButton(id,label){const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText=guideToggle.style.cssText;b.style.bottom='20px';$('hud').append(b);return b;}
 const scoreButton=makeHudButton('scoreboardToggle','SCOREBOARD [ESC]');
-scoreButton.innerHTML='<svg aria-hidden="true" width="19" height="17" viewBox="0 0 60 52"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#ee4145"/></svg><span>SCOREBOARD [ESC]</span>';
+scoreButton.innerHTML='<svg aria-hidden="true" width="19" height="17" viewBox="0 0 60 52"><path fill="#ee4145" d="M5 14 Q2 12 3 17 L7 39 Q8 47 30 47 Q52 47 53 39 L57 17 Q58 12 54 14 L41 21 L32 3 Q30 0 28 3 L19 21 Z"/><ellipse cx="30" cy="40" rx="23" ry="8" fill="#ee4145"/></svg><span>SCOREBOARD<span class="desktopKey"> [ESC]</span></span>';
 const v77Style=document.createElement('style');v77Style.textContent=`
 #guideToggle:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;}
 #scoreboardToggle{display:flex;align-items:center;justify-content:center;gap:7px;}
@@ -6712,7 +6725,7 @@ let pauseSelection=0;
 function selectPauseAction(i){pauseSelection=i;pauseButtons.forEach((b,j)=>b.classList.toggle('pauseSelected',i===j));pauseButtons[i].focus({preventScroll:true});}
 pauseButtons.forEach((b,i)=>b.addEventListener('focus',()=>{pauseSelection=i;pauseButtons.forEach((x,j)=>x.classList.toggle('pauseSelected',i===j));}));
 const restartButton=makeHudButton('restartToggle','');
-restartButton.innerHTML='<span class="hudAssetIcon hudRestartIcon" aria-hidden="true"></span><span>RESTART [9]</span>';
+restartButton.innerHTML='<span class="hudAssetIcon hudRestartIcon" aria-hidden="true"></span><span>RESTART<span class="desktopKey"> [9]</span></span>';
 restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
 function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud').getBoundingClientRect();restartButton.style.top=(r.bottom-h.top+12)+'px';restartButton.style.right=(h.right-r.right)+'px';}
 new ResizeObserver(positionRestart).observe($('shots'));addEventListener('resize',positionRestart);positionRestart();
@@ -6791,6 +6804,130 @@ gameplayLogoStyle.textContent = `
 document.head.append(gameplayLogoStyle);
 $('hud').append(gameplayLogo);
 
+
+// V99: direct touch aiming, charging and shooting. No synthetic mouse shot.
+const playCanvas = renderer.domElement;
+playCanvas.style.touchAction = 'none';
+function cancelTouchAim() {
+  if (!touchAim) return;
+  const id = touchAim.id;
+  touchAim = null;
+  ignoreMouseUntil = performance.now() + 800;
+  if (playCanvas.hasPointerCapture(id)) playCanvas.releasePointerCapture(id);
+  if (charging) { charging = false; power = MIN_POWER; hud(); updateAimStatus(); }
+}
+function touchCanAim() { return state === 'aiming' && !startupPreparing && !scoreboardPaused && !restartPending && skinMenu.hidden; }
+playCanvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+  e.preventDefault();
+  ignoreMouseUntil = performance.now() + 800;
+  if (touchAim || !e.isPrimary) return;
+  if (!skinMenu.hidden) { setSkinMenu(false); return; }
+  if (!touchCanAim() || charging) return;
+  touchAim = {id:e.pointerId, x:e.clientX, y:e.clientY};
+  playCanvas.setPointerCapture(e.pointerId);
+  startCharge();
+}, {passive:false});
+function moveTouchAim(e) {
+  const dx=e.clientX-touchAim.x, dy=e.clientY-touchAim.y;
+  touchAim.x=e.clientX; touchAim.y=e.clientY;
+  const sensitivity=THREE.MathUtils.degToRad(camera.fov)/Math.max(240,playCanvas.clientHeight)*1.25;
+  yaw=clamp(yaw-dx*sensitivity,-1.35,1.35);
+  pitch=clamp(pitch-dy*sensitivity,-1.54,.35);
+  angles();
+}
+playCanvas.addEventListener('pointermove', e => {
+  if (touchAim?.id !== e.pointerId) return;
+  e.preventDefault();
+  if (!touchCanAim()) { cancelTouchAim(); return; }
+  moveTouchAim(e);
+}, {passive:false});
+playCanvas.addEventListener('pointerup', e => {
+  if (touchAim?.id !== e.pointerId) return;
+  e.preventDefault();
+  if (!touchCanAim()) { cancelTouchAim(); return; }
+  moveTouchAim(e);
+  touchAim=null;
+  ignoreMouseUntil=performance.now()+800;
+  if(playCanvas.hasPointerCapture(e.pointerId))playCanvas.releasePointerCapture(e.pointerId);
+  releaseCharge();
+}, {passive:false});
+for (const event of ['pointercancel','lostpointercapture']) playCanvas.addEventListener(event,e=>{if(touchAim?.id===e.pointerId)cancelTouchAim();});
+document.addEventListener('pointerdown',e=>{if(touchAim && e.target!==playCanvas)cancelTouchAim();},true);
+addEventListener('blur',cancelTouchAim);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTouchAim();});
+playCanvas.addEventListener('contextmenu',e=>{if(mobileLayout||touchAim)e.preventDefault();});
+const mobileStyle=document.createElement('style');
+mobileStyle.textContent=`
+.gumMobile {--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);}
+.gumMobile body{margin:0;overflow:hidden;overscroll-behavior:none;}
+.gumMobile #game{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;}
+.gumMobile #game canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none;}
+.gumMobile #hud{position:absolute;inset:0;pointer-events:none;}
+.gumMobile #hud .desktopKey{display:none;}
+.gumMobile #hud :is(.stats,#shots,#powerHud,#popup,#comboPopup,#crosshair){pointer-events:none!important;}
+.gumMobile #hud .stats{position:absolute!important;display:flex!important;top:calc(var(--safe-t) + 32px)!important;left:calc(var(--safe-l) + 9px)!important;right:auto!important;gap:5px!important;max-width:calc(100% - 18px);}
+.gumMobile #hud .stat{box-sizing:border-box;min-width:0!important;width:auto!important;padding:6px 9px!important;font-size:10px!important;letter-spacing:.7px!important;border-radius:9px!important;box-shadow:2px 3px 0 #4a7567!important;}
+.gumMobile #hud .stat b{font-size:19px!important;line-height:1.15!important;margin-top:2px!important;}
+.gumMobile #wind{gap:4px!important;}.gumMobile #wind .wind-icon{width:14px!important;height:14px!important;}
+.gumMobile #gameplayBrandLogo{top:calc(var(--safe-t) + 8px)!important;width:92px!important;max-height:20px!important;}
+.gumMobile #shots{position:absolute!important;top:calc(var(--safe-t) + 91px)!important;right:calc(var(--safe-r) + 9px)!important;left:auto!important;width:max-content!important;max-width:calc(100% - var(--safe-l) - var(--safe-r) - 18px)!important;box-sizing:border-box;padding:5px 8px!important;font-size:10px!important;border-radius:9px!important;box-shadow:2px 3px 0 #4a7567!important;}
+.gumMobile #shots .pieces{display:flex!important;gap:2px!important;flex-wrap:wrap!important;max-width:100%!important;justify-content:flex-end!important;}
+.gumMobile #shots .piece{width:16px!important;height:13px!important;}
+.gumMobile #hud :is(#guideToggle,#scoreboardToggle,#restartToggle,#skinUI > button){min-height:44px!important;padding:6px 9px!important;font-size:11px!important;line-height:1.1!important;gap:5px!important;touch-action:manipulation;pointer-events:auto;white-space:nowrap;}
+.gumMobile #guideToggle{left:calc(var(--safe-l) + 9px)!important;bottom:calc(var(--safe-b) + 62px)!important;}
+.gumMobile #scoreboardToggle{left:calc(var(--safe-l) + 9px)!important;bottom:calc(var(--safe-b) + 10px)!important;}
+.gumMobile #restartToggle{top:auto!important;left:auto!important;right:calc(var(--safe-r) + 9px)!important;bottom:calc(var(--safe-b) + 62px)!important;}
+.gumMobile #skinUI{right:calc(var(--safe-r) + 9px)!important;bottom:calc(var(--safe-b) + 10px)!important;}
+.gumMobile #skinMenu{bottom:52px!important;max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 90px);overflow:auto;touch-action:pan-y;}
+.gumMobile #skinMenu button{min-height:44px!important;touch-action:manipulation;}
+.gumMobile #powerHud{position:absolute!important;box-sizing:border-box;left:50%!important;right:auto!important;bottom:calc(var(--safe-b) + 117px)!important;top:auto!important;transform:translateX(-50%)!important;width:min(330px,calc(100% - 24px))!important;min-width:0!important;max-width:none!important;padding:7px 10px!important;border-radius:10px!important;}
+.gumMobile #powerHud .powerHeading{font-size:11px!important;}.gumMobile #powerHud .powerTrack{height:10px!important;}.gumMobile #aimHint{font-size:9px!important;line-height:1.2!important;margin-top:4px!important;letter-spacing:0!important;}
+.gumMobile #crosshair{pointer-events:none;}.gumMobile #popup{max-width:90vw;font-size:clamp(16px,5vw,30px)!important;}.gumMobile #comboPopup{max-width:94vw;pointer-events:none;}.gumMobile #comboMultiplier{font-size:clamp(25px,8vw,55px)!important;}.gumMobile #comboLabel,.gumMobile #comboPoints,.gumMobile #comboStreak{font-size:clamp(11px,3.5vw,20px)!important;}
+.gumMobile :is(#resultScreen,#scoreboardScreen,#errorScreen){box-sizing:border-box;padding:calc(var(--safe-t) + 8px) calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px)!important;overflow:auto;touch-action:pan-y;}
+.gumMobile :is(#resultScreen,#scoreboardScreen) .panel.arcadePanel{box-sizing:border-box;width:min(520px,100%)!important;max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 20px)!important;padding:12px!important;border-radius:15px!important;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;}
+.gumMobile :is(#resultScreen,#scoreboardScreen) .arcadePanel h2{font-size:clamp(26px,7vw,42px)!important;margin:4px 0 9px!important;transform:none!important;}
+.gumMobile .arcadeStats{padding:6px!important;margin-bottom:8px!important;}.gumMobile .arcadeStats strong{font-size:23px!important;}
+.gumMobile .arcadeTable{max-height:30dvh;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:6px 0 9px;}
+.gumMobile .arcadeTable th,.gumMobile .arcadeTable td{padding:6px 2px!important;}.gumMobile .arcadeTable table{font-size:12px!important;}.gumMobile .arcadeTable th{font-size:9px!important;}
+.gumMobile :is(#resultScreen,#scoreboardScreen) button{min-height:44px!important;touch-action:manipulation;}.gumMobile #arcadeInitials{font-size:26px!important;min-height:44px;box-sizing:border-box;}
+.gumMobile #arcadeForm{gap:5px!important;}
+.gumMobile #resultScreen.keyboardOpen{top:var(--keyboard-top,0px)!important;bottom:auto!important;height:var(--keyboard-height,100dvh)!important;}
+.gumMobile #resultScreen.keyboardOpen .arcadePanel{max-height:calc(var(--keyboard-height,100dvh) - 20px)!important;}.gumMobile .arcadeEyebrow{font-size:10px!important;}
+@media (orientation:landscape) and (min-width:570px){
+.gumMobile #hud .stats{top:calc(var(--safe-t) + 8px)!important;}.gumMobile #shots{top:calc(var(--safe-t) + 8px)!important;max-width:35vw!important;}.gumMobile #gameplayBrandLogo{top:calc(var(--safe-t) + 10px)!important;}
+.gumMobile #powerHud{bottom:calc(var(--safe-b) + 10px)!important;width:clamp(155px,36vw,330px)!important;}.gumMobile #aimHint{font-size:8px!important;}
+.gumMobile .arcadeTable{max-height:27dvh;}.gumMobile #skinMenu{max-height:calc(100dvh - 80px);}
+}
+`;
+document.head.append(mobileStyle);
+function resizeMobileGame(){
+  cancelTouchAim();
+  mobileLayout=mobileMedia.matches;
+  document.documentElement.classList.toggle('gumMobile',mobileLayout);
+  const w=innerWidth,h=innerHeight;
+  camera.aspect=w/h;
+  // Widen the vertical field on portrait phones to preserve usable horizontal aim.
+  camera.fov=mobileLayout&&w<h?Math.min(104,Math.max(74,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(52)/2)/(w/h))))):74;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,mobileLayout?1.25:1.5));
+  renderer.setSize(w,h);
+  updateAimStatus();
+}
+function updateMobileKeyboard(){
+ const screen=$('resultScreen'), vv=window.visualViewport;
+ const editing=mobileLayout&&vv&&document.activeElement?.id==='arcadeInitials';
+ screen.classList.toggle('keyboardOpen',Boolean(editing));
+ if(editing){screen.style.setProperty('--keyboard-height',vv.height+'px');screen.style.setProperty('--keyboard-top',vv.offsetTop+'px');}
+}
+window.visualViewport?.addEventListener('resize',updateMobileKeyboard);
+window.visualViewport?.addEventListener('scroll',updateMobileKeyboard);
+document.addEventListener('focusin',updateMobileKeyboard);
+document.addEventListener('focusout',()=>requestAnimationFrame(updateMobileKeyboard));
+addEventListener('resize',resizeMobileGame);
+mobileMedia.addEventListener?.('change',resizeMobileGame);
+resizeMobileGame();
+
 const startupFrame = () => new Promise(resolve=>requestAnimationFrame(resolve));
 async function launchV56(){
  const setProgress = n => { if (SHOW_LOADING_SCREEN) window.gumLoadingProgress?.(n); };
@@ -6816,3 +6953,6 @@ async function launchV56(){
  showIntroGif();
 }
 launchV56().catch(e=>{console.error(e);$('loadingScreen')?.remove();$('errorText').textContent=e.message;$('errorScreen').classList.remove('hidden');});
+
+
+
