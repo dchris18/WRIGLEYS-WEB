@@ -3,8 +3,6 @@
 
 
 
-
-
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -6920,6 +6918,21 @@ mobileStyle.textContent += `
 @media (orientation:landscape) and (min-width:570px){
 .gumMobile #powerHud{width:min(420px,55vw)!important;}
 .gumMobile #guideToggle,.gumMobile #scoreboardToggle,.gumMobile #skinUI{bottom:calc(var(--safe-b) + var(--mobile-control-offset,85px))!important;}
+}
+`;
+mobileStyle.textContent += `
+/* V101: slightly larger mobile stats and swapped lower-left controls. */
+.gumMobile #scoreboardToggle{left:calc(var(--safe-l) + 9px)!important;}
+.gumMobile #guideToggle{left:calc(var(--safe-l) + 61px)!important;}
+.gumMobile #hud .stats{gap:4px!important;max-width:60%!important;}
+.gumMobile #hud .stat{padding:7px clamp(4px,1.5vw,8px)!important;font-size:10px!important;}
+.gumMobile #hud .stat b{font-size:clamp(13px,4.5vw,20px)!important;}
+.gumMobile #shots{padding:7px 9px!important;font-size:11px!important;max-width:calc(38% - var(--safe-r))!important;}
+.gumMobile #shots .piece{width:18px!important;height:15px!important;}
+@media (max-width:360px){
+.gumMobile #hud .stat{padding:6px 4px!important;font-size:9px!important;}
+.gumMobile #shots{padding:6px!important;}
+.gumMobile #shots .piece{width:15px!important;height:13px!important;}
 }
 `;
 document.head.append(mobileStyle);
