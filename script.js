@@ -4,6 +4,7 @@
 
 
 
+
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -6727,7 +6728,7 @@ pauseButtons.forEach((b,i)=>b.addEventListener('focus',()=>{pauseSelection=i;pau
 const restartButton=makeHudButton('restartToggle','');
 restartButton.innerHTML='<span class="hudAssetIcon hudRestartIcon" aria-hidden="true"></span><span>RESTART<span class="desktopKey"> [9]</span></span>';
 restartButton.style.cssText+=';left:auto;right:20px;bottom:auto;display:flex;align-items:center;gap:7px;';
-function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud').getBoundingClientRect();restartButton.style.top=(r.bottom-h.top+12)+'px';restartButton.style.right=(h.right-r.right)+'px';}
+function positionRestart(){const r=$('shots').getBoundingClientRect(),h=$('hud').getBoundingClientRect();restartButton.style.top=(r.bottom-h.top+12)+'px';restartButton.style.setProperty('--mobile-restart-top',(r.bottom-h.top+8)+'px');restartButton.style.right=(h.right-r.right)+'px';}
 new ResizeObserver(positionRestart).observe($('shots'));addEventListener('resize',positionRestart);positionRestart();
 function refreshRunControls(){const visible=activeRun();scoreButton.hidden=!visible;restartButton.style.display=visible?'flex':'none';}
 function toggleScoreboard(){
@@ -6900,11 +6901,37 @@ mobileStyle.textContent=`
 .gumMobile .arcadeTable{max-height:27dvh;}.gumMobile #skinMenu{max-height:calc(100dvh - 80px);}
 }
 `;
+mobileStyle.textContent += `
+/* V100: compact phone-only HUD. Keep desktop controls unchanged. */
+.gumMobile #gameplayBrandLogo{display:none!important;}
+.gumMobile #hud .stats{top:calc(var(--safe-t) + 9px)!important;gap:3px!important;max-width:56%!important;}
+.gumMobile #hud .stat{padding:5px 5px!important;font-size:9px!important;letter-spacing:0!important;}
+.gumMobile #hud .stat b{font-size:clamp(12px,4vw,18px)!important;}
+.gumMobile #shots{top:calc(var(--safe-t) + 9px)!important;max-width:calc(40% - var(--safe-r))!important;}
+.gumMobile #hud :is(#guideToggle,#scoreboardToggle,#restartToggle,#skinUI > button){box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;justify-content:center!important;gap:0!important;}
+.gumMobile #hud :is(#guideToggle,#scoreboardToggle,#restartToggle,#skinUI > button)>span:not(.hudAssetIcon):not(.skinButtonTag){display:none!important;}
+.gumMobile #hud :is(.hudAssetIcon,.skinButtonTag){width:23px!important;height:23px!important;}
+.gumMobile #scoreboardToggle>svg{width:24px!important;height:22px!important;}
+.gumMobile #powerHud{bottom:calc(var(--safe-b) + 9px)!important;width:calc(100% - var(--safe-l) - var(--safe-r) - 24px)!important;max-width:420px!important;}
+.gumMobile #guideToggle{bottom:calc(var(--safe-b) + var(--mobile-control-offset,85px))!important;left:calc(var(--safe-l) + 9px)!important;}
+.gumMobile #scoreboardToggle{bottom:calc(var(--safe-b) + var(--mobile-control-offset,85px))!important;left:calc(var(--safe-l) + 61px)!important;}
+.gumMobile #skinUI{bottom:calc(var(--safe-b) + var(--mobile-control-offset,85px))!important;right:calc(var(--safe-r) + 9px)!important;}
+.gumMobile #restartToggle{bottom:auto!important;top:var(--mobile-restart-top,65px)!important;right:calc(var(--safe-r) + 9px)!important;}
+@media (orientation:landscape) and (min-width:570px){
+.gumMobile #powerHud{width:min(420px,55vw)!important;}
+.gumMobile #guideToggle,.gumMobile #scoreboardToggle,.gumMobile #skinUI{bottom:calc(var(--safe-b) + var(--mobile-control-offset,85px))!important;}
+}
+`;
 document.head.append(mobileStyle);
+const mobilePowerObserver=new ResizeObserver(()=>{const r=$("powerHud").getBoundingClientRect(); if(r.height>0) $("hud").style.setProperty("--mobile-control-offset",(Math.ceil(r.height)+18)+"px");});
+mobilePowerObserver.observe($("powerHud"));
+for (const [button,label] of [[guideToggle,"Aim guide"],[scoreButton,"Scoreboard"],[restartButton,"Restart game"],[skinButton,"Skins"]]) button.setAttribute("aria-label",label);
+
 function resizeMobileGame(){
   cancelTouchAim();
   mobileLayout=mobileMedia.matches;
   document.documentElement.classList.toggle('gumMobile',mobileLayout);
+  positionRestart();
   const w=innerWidth,h=innerHeight;
   camera.aspect=w/h;
   // Widen the vertical field on portrait phones to preserve usable horizontal aim.
